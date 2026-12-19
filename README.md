@@ -30,9 +30,20 @@ python3 build/build_font.py \
   src: url("./dist/ts-font.woff2") format("woff2");
 }
 
+:root {
+  color-scheme: light dark;
+  --code-palette: light;
+
+  @media (prefers-color-scheme: dark) {
+    --code-palette: dark;
+  }
+}
+
 pre, code, textarea {
   font-family: "JetBrains Mono TS", monospace;
-  font-palette: dark; /* or: light */
+  font-palette: var(--code-palette);
+  background: light-dark(#ffffff, #0d1117);
+  color: light-dark(#1f2328, #e6edf3);
 }
 ```
 
