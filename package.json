@@ -13,7 +13,7 @@
     "test:node": "node --test test/**/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "lint:py": "uvx ruff check build/ && uvx basedpyright build/",
+    "lint:py": "uvx ruff check build/ && uvx basedpyright --pythonpath \"$(which python3)\" build/",
     "benchmark": "node scripts/benchmark.ts",
     "preview:render": "node scripts/render-preview.ts",
     "preflight": "pnpm run typecheck && pnpm run lint && pnpm run lint:py && pnpm run test:node"

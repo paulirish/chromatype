@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ts-font — OpenType COLR/CPAL + GSUB Syntax Highlighting</title>
+  <style>
+    @layer reset, base, theme, components;
+
+    @font-face {
+      font-family: "TS Font";
+      src:
+        url("../dist/ts-font.woff2") format("woff2"),
+        url("../dist/ts-font.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+
+    @layer reset {
+      html,
+      body,
+      h1,
+      h2,
+      p,
+      figure,
+      pre,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        box-sizing: border-box;
+      }
+
+      body,
+      header,
+      main,
+      section,
+      figure,
+      figcaption,
+      pre,
+      code,
+      textarea,
+      ul,
+      li,
+      span {
+        box-sizing: inherit;
+      }
+    }
+
+    @layer base {
+      :root {
+        --page-bg: #161b22;
+        --page-fg: #e6edf3;
+        --page-muted: #9198a1;
+        --chrome-border: #30363d;
+
+        --dark-bg: #0d1117;
+        --dark-header-bg: #161b22;
+        --dark-fg: #e6edf3;
+        --dark-muted: #8b949e;
+        --dark-border: #30363d;
+
+        --light-bg: #ffffff;
+        --light-header-bg: #f6f8fa;
+        --light-fg: #1f2328;
+        --light-muted: #59636e;
+        --light-border: #d1d9e0;
+
+        --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-code: "TS Font", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --radius-card: 0.5rem;
+        --space-inline: 0.6875rem;
+      }
+
+      body {
+        color-scheme: dark;
+        background: var(--page-bg);
+        color: var(--page-fg);
+        font-family: var(--font-ui);
+        font-size: 0.875rem;
+        line-height: 1.38;
+        padding-block: 0.625rem;
+        padding-inline: 0.875rem;
+      }
+
+      main {
+        display: grid;
+        gap: 0.625rem;
+        max-inline-size: 90rem;
+        margin-inline: auto;
+      }
+    }
+
+    @layer theme {
+      .theme-dark {
+        color-scheme: only dark;
+        background: var(--dark-bg);
+        color: var(--dark-fg);
+        border-color: var(--dark-border);
+        --panel-header-bg: var(--dark-header-bg);
+        --panel-muted: var(--dark-muted);
+        --panel-border: var(--dark-border);
+        --panel-surface: var(--dark-bg);
+        --panel-fg: var(--dark-fg);
+        --panel-palette: dark;
+      }
+
+      .theme-light {
+        color-scheme: only light;
+        background: var(--light-bg);
+        color: var(--light-fg);
+        border-color: var(--light-border);
+        --panel-header-bg: var(--light-header-bg);
+        --panel-muted: var(--light-muted);
+        --panel-border: var(--light-border);
+        --panel-surface: var(--light-bg);
+        --panel-fg: var(--light-fg);
+        --panel-palette: light;
+      }
+    }
+
+    @layer components {
+      .page-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        max-inline-size: 90rem;
+        margin-inline: auto;
+        margin-block-end: 0.5rem;
+        padding-block-end: 0.375rem;
+        border-block-end: 1px solid var(--chrome-border);
+
+        h1 {
+          font-size: 1.0625rem;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+          text-wrap: balance;
+        }
+
+        .subtitle {
+          color: var(--page-muted);
+          font-size: 0.78125rem;
+        }
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.625rem;
+        align-items: stretch;
+      }
+
+      .panel {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--panel-border);
+        border-radius: var(--radius-card);
+        overflow: hidden;
+      }
+
+      .panel-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-block: 0.3125rem;
+        padding-inline: var(--space-inline);
+        background: var(--panel-header-bg);
+        border-block-end: 1px solid var(--panel-border);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--panel-fg);
+
+        .meta {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-weight: 400;
+          font-size: 0.6875rem;
+          color: var(--panel-muted);
+        }
+      }
+
+      .ts-code {
+        font-family: var(--font-code);
+        font-palette: var(--panel-palette);
+        font-feature-settings: "calt" 1;
+        font-variant-ligatures: contextual;
+        font-size: 0.6875rem;
+        line-height: 1.44;
+        tab-size: 2;
+        forced-color-adjust: none;
+        background: var(--panel-surface);
+        color: var(--panel-fg);
+      }
+
+      pre.ts-code {
+        margin: 0;
+        padding-block: 0.5rem;
+        padding-inline: var(--space-inline);
+        overflow-x: auto;
+        white-space: pre;
+        flex: 1 1 auto;
+
+        code {
+          font: inherit;
+          color: inherit;
+          font-palette: inherit;
+        }
+      }
+
+      .editor-wrap {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+      }
+
+      textarea.ts-code {
+        display: block;
+        inline-size: 100%;
+        flex: 1 1 auto;
+        min-block-size: 7.25rem;
+        padding-block: 0.5rem;
+        padding-inline: var(--space-inline);
+        border: 0;
+        resize: vertical;
+        outline-offset: -2px;
+        white-space: pre;
+        overflow-wrap: normal;
+        overflow-x: auto;
+      }
+
+      .palette-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex: 1 1 auto;
+      }
+
+      .palette-col {
+        padding-block: 0.4375rem;
+        padding-inline: var(--space-inline);
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .palette-col + .palette-col {
+        border-inline-start: 1px solid var(--chrome-border);
+      }
+
+      .palette-heading {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        color: var(--panel-muted);
+        padding-block-end: 0.1875rem;
+        border-block-end: 1px solid var(--panel-border);
+      }
+
+      .swatch-list {
+        list-style: none;
+        display: grid;
+        gap: 0.15rem;
+      }
+
+      .swatch-row {
+        display: grid;
+        grid-template-columns: 4.5rem 1fr;
+        align-items: baseline;
+        gap: 0.375rem;
+        font-size: 0.75rem;
+      }
+
+      .swatch-label {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.65625rem;
+        color: var(--panel-muted);
+      }
+
+      .swatch-sample {
+        font-size: 0.71875rem;
+        line-height: 1.38;
+        white-space: pre;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>ts-font — OpenType COLR/CPAL + GSUB Syntax Highlighting</h1>
+    <p class="subtitle">Zero JavaScript · Zero &lt;span&gt; tokens · Plain text shaped via <code>calt</code> + CPAL v1 <code>font-palette: dark | light</code></p>
+  </header>
+
+  <main>
+    <section class="two-col" aria-label="Hero trace.cafe snippet in dark and light themes">
+      <figure class="panel theme-dark">
+        <figcaption id="hero-dark-title" class="panel-bar">
+          <span>Hero Snippet — Dark Theme (trace.cafe)</span>
+          <span class="meta">#0d1117 · font-palette: dark</span>
+        </figcaption>
+        <pre class="ts-code" role="region" aria-labelledby="hero-dark-title" tabindex="0"><code>// 1. Open trace.cafe (popup or hidden &lt;iframe&gt;)
+const origin = 'https://trace.cafe';
+const win = window.open(origin);
+
+// 2. Wait for CAFEOPEN (or send 'PING' -&gt; 'PONG'), then send a trace.
+// Accepts a File/Blob (raw or .gz), ArrayBuffer, Uint8Array, JSON string, or object.
+// ('VIEW' is also accepted instead of 'TRACE'.)
+window.addEventListener('message', (e) =&gt; {
+  if (e.origin !== origin) return;
+  const msg = e.data?.msg ?? e.data;
+  if (msg === 'CAFEOPEN') {
+    win.postMessage({msg: 'TRACE', data: traceFile}, origin);
+  } else if (msg === 'UPLOADCOMPLETE') {
+    console.log('Trace opened in DevTools');
+  }
+});</code></pre>
+      </figure>
+
+      <figure class="panel theme-light">
+        <figcaption id="hero-light-title" class="panel-bar">
+          <span>Hero Snippet — Light Theme (trace.cafe)</span>
+          <span class="meta">#ffffff · font-palette: light</span>
+        </figcaption>
+        <pre class="ts-code" role="region" aria-labelledby="hero-light-title" tabindex="0"><code>// 1. Open trace.cafe (popup or hidden &lt;iframe&gt;)
+const origin = 'https://trace.cafe';
+const win = window.open(origin);
+
+// 2. Wait for CAFEOPEN (or send 'PING' -&gt; 'PONG'), then send a trace.
+// Accepts a File/Blob (raw or .gz), ArrayBuffer, Uint8Array, JSON string, or object.
+// ('VIEW' is also accepted instead of 'TRACE'.)
+window.addEventListener('message', (e) =&gt; {
+  if (e.origin !== origin) return;
+  const msg = e.data?.msg ?? e.data;
+  if (msg === 'CAFEOPEN') {
+    win.postMessage({msg: 'TRACE', data: traceFile}, origin);
+  } else if (msg === 'UPLOADCOMPLETE') {
+    console.log('Trace opened in DevTools');
+  }
+});</code></pre>
+      </figure>
+    </section>
+
+    <section class="two-col" aria-label="Full TypeScript showcase in dark and light themes">
+      <figure class="panel theme-dark">
+        <figcaption id="ts-dark-title" class="panel-bar">
+          <span>TypeScript Showcase — Dark Theme</span>
+          <span class="meta">#0d1117 · font-palette: dark</span>
+        </figcaption>
+        <pre class="ts-code" role="region" aria-labelledby="ts-dark-title" tabindex="0"><code>import type { Readable } from "node:stream";
+/* Single-line block comment with "string" and 42 */
+@Injectable("http-client")
+export class ApiClient&lt;T extends Record&lt;string, unknown&gt;&gt; {
+  private readonly baseUrl: string = "https://api.example.com/v2";
+  public static retries: number = 3;
+  async fetchUser(id: number, flags = 0x1F): Promise&lt;UserResult&lt;T&gt;&gt; {
+    const limit = 1_000, ratio = 3.14, big = 10n, active = true;
+    const url = `${this.baseUrl}/users/${id}?mode=fast`;
+    const note = "escaped \"quote\" &amp; /* not a comment */" + "" + '';
+    if (id &lt;= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');
+    const res = await fetch(url, { method: "GET" });
+    const data = (await res.json()) as UserResult&lt;T&gt;;
+    const mix = foo1 + my_if + $const + if2;
+    const cache = new Map&lt;string, Array&lt;number&gt;&gt;();
+    const scale = (n: number): number =&gt; n * 2 + (n ?? 0);
+    console.log("loaded", data.name, scale(limit), mix, cache);
+    return data ?? null;
+  }
+}</code></pre>
+      </figure>
+
+      <figure class="panel theme-light">
+        <figcaption id="ts-light-title" class="panel-bar">
+          <span>TypeScript Showcase — Light Theme</span>
+          <span class="meta">#ffffff · font-palette: light</span>
+        </figcaption>
+        <pre class="ts-code" role="region" aria-labelledby="ts-light-title" tabindex="0"><code>import type { Readable } from "node:stream";
+/* Single-line block comment with "string" and 42 */
+@Injectable("http-client")
+export class ApiClient&lt;T extends Record&lt;string, unknown&gt;&gt; {
+  private readonly baseUrl: string = "https://api.example.com/v2";
+  public static retries: number = 3;
+  async fetchUser(id: number, flags = 0x1F): Promise&lt;UserResult&lt;T&gt;&gt; {
+    const limit = 1_000, ratio = 3.14, big = 10n, active = true;
+    const url = `${this.baseUrl}/users/${id}?mode=fast`;
+    const note = "escaped \"quote\" &amp; /* not a comment */" + "" + '';
+    if (id &lt;= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');
+    const res = await fetch(url, { method: "GET" });
+    const data = (await res.json()) as UserResult&lt;T&gt;;
+    const mix = foo1 + my_if + $const + if2;
+    const cache = new Map&lt;string, Array&lt;number&gt;&gt;();
+    const scale = (n: number): number =&gt; n * 2 + (n ?? 0);
+    console.log("loaded", data.name, scale(limit), mix, cache);
+    return data ?? null;
+  }
+}</code></pre>
+      </figure>
+    </section>
+
+    <section class="two-col" aria-label="Editable plain-text textarea examples">
+      <div class="panel theme-dark">
+        <label class="panel-bar" for="textarea-dark">
+          <span>Native &lt;textarea&gt; — Dark (Editable Plain Text)</span>
+          <span class="meta">zero DOM overlay · font-palette: dark</span>
+        </label>
+        <div class="editor-wrap">
+          <textarea id="textarea-dark" class="ts-code" rows="6" spellcheck="false">// Type directly in a native &lt;textarea&gt; — still highlighted!
+export function parseEndpoint(raw: string): URL | undefined {
+  const fallback = "https://example.org/docs#v2";
+  if (!raw || raw === "") return new URL(fallback);
+  const count = 0b1010 + 42 + 1_250;
+  return new URL(raw.trim(), fallback); // count = 1302
+}</textarea>
+        </div>
+      </div>
+
+      <div class="panel theme-light">
+        <label class="panel-bar" for="textarea-light">
+          <span>Native &lt;textarea&gt; — Light (Editable Plain Text)</span>
+          <span class="meta">zero DOM overlay · font-palette: light</span>
+        </label>
+        <div class="editor-wrap">
+          <textarea id="textarea-light" class="ts-code" rows="6" spellcheck="false">// Type directly in a native &lt;textarea&gt; — still highlighted!
+export function parseEndpoint(raw: string): URL | undefined {
+  const fallback = "https://example.org/docs#v2";
+  if (!raw || raw === "") return new URL(fallback);
+  const count = 0b1010 + 42 + 1_250;
+  return new URL(raw.trim(), fallback); // count = 1302
+}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="two-col" aria-label="Edge cases and palette token legend">
+      <figure class="panel theme-dark">
+        <figcaption id="edge-cases-title" class="panel-bar">
+          <span>Tricky Grammar Edge Cases</span>
+          <span class="meta">URLs · escapes · apostrophes · boundaries · generics</span>
+        </figcaption>
+        <pre class="ts-code" role="region" aria-labelledby="edge-cases-title" tabindex="0"><code>const url = "https://a.dev//b"; // don't trigger string on '
+const esc = "a \"b\" c" + 'it\'s' + "trail\\"; const ok = true;
+const blk = "/* not comment */" + '/* nope */'; /* real 'cmt' */
+const nums = [0, 42, 0xFF, 0b101, 1_000, 3.14, 10n, NaN, Infinity];
+const ids = foo1 + bar_2 + v3 + if2 + my_if + $const + returnVal;
+type Fn&lt;T, K extends keyof T&gt; = (x: T[K]) =&gt; Promise&lt;boolean | never&gt;;
+@Sealed class Box extends Base { get id() { return super.run(); } }
+if (ok) render(item.compute(1, 2)); // kw if( vs fn render(</code></pre>
+      </figure>
+
+      <section class="panel theme-dark" aria-label="CPAL v1 palette token legend">
+        <div class="panel-bar">
+          <span>CPAL v1 Palette Swatch Legend (Rendered Live by Font)</span>
+          <span class="meta">8 color buckets + plain</span>
+        </div>
+        <div class="palette-grid">
+          <div class="palette-col theme-dark">
+            <h2 class="palette-heading">Palette 0 — Dark (#0d1117)</h2>
+            <ul class="swatch-list">
+              <li class="swatch-row"><span class="swatch-label">plain</span><span class="ts-code swatch-sample">identifier foo1 $var</span></li>
+              <li class="swatch-row"><span class="swatch-label">0 .cmt</span><span class="ts-code swatch-sample">// comment /* block */</span></li>
+              <li class="swatch-row"><span class="swatch-label">1 .str</span><span class="ts-code swatch-sample">"https://a" 'str' `tpl`</span></li>
+              <li class="swatch-row"><span class="swatch-label">2 .kw</span><span class="ts-code swatch-sample">const async return type</span></li>
+              <li class="swatch-row"><span class="swatch-label">3 .num</span><span class="ts-code swatch-sample">42 0xFF 3.14 true null</span></li>
+              <li class="swatch-row"><span class="swatch-label">4 .fn</span><span class="ts-code swatch-sample">fetch() console.log()</span></li>
+              <li class="swatch-row"><span class="swatch-label">5 .type</span><span class="ts-code swatch-sample">Promise string number</span></li>
+              <li class="swatch-row"><span class="swatch-label">6 .op</span><span class="ts-code swatch-sample">=&gt; === ?? &amp;&amp; += [] {}</span></li>
+              <li class="swatch-row"><span class="swatch-label">7 .dec</span><span class="ts-code swatch-sample">@Component this super</span></li>
+            </ul>
+          </div>
+          <div class="palette-col theme-light">
+            <h2 class="palette-heading">Palette 1 — Light (#ffffff)</h2>
+            <ul class="swatch-list">
+              <li class="swatch-row"><span class="swatch-label">plain</span><span class="ts-code swatch-sample">identifier foo1 $var</span></li>
+              <li class="swatch-row"><span class="swatch-label">0 .cmt</span><span class="ts-code swatch-sample">// comment /* block */</span></li>
+              <li class="swatch-row"><span class="swatch-label">1 .str</span><span class="ts-code swatch-sample">"https://a" 'str' `tpl`</span></li>
+              <li class="swatch-row"><span class="swatch-label">2 .kw</span><span class="ts-code swatch-sample">const async return type</span></li>
+              <li class="swatch-row"><span class="swatch-label">3 .num</span><span class="ts-code swatch-sample">42 0xFF 3.14 true null</span></li>
+              <li class="swatch-row"><span class="swatch-label">4 .fn</span><span class="ts-code swatch-sample">fetch() console.log()</span></li>
+              <li class="swatch-row"><span class="swatch-label">5 .type</span><span class="ts-code swatch-sample">Promise string number</span></li>
+              <li class="swatch-row"><span class="swatch-label">6 .op</span><span class="ts-code swatch-sample">=&gt; === ?? &amp;&amp; += [] {}</span></li>
+              <li class="swatch-row"><span class="swatch-label">7 .dec</span><span class="ts-code swatch-sample">@Component this super</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
