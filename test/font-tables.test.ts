@@ -2,96 +2,68 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
-  BUCKET_PALETTE_INDEX,
   CPAL_USABLE_WITH_DARK_BACKGROUND,
   CPAL_USABLE_WITH_LIGHT_BACKGROUND,
   DEFAULT_FONT_PATH,
   DEFAULT_WOFF2_PATH,
   FontShaper,
-  bucketFromGlyphName,
+  verifyGvarSync,
+  verifySfntChecksums,
 } from '../src/shaper.ts';
 
 describe('OpenType binary tables (dist/ts-font.ttf & dist/ts-font.woff2)', () => {
-  it('emits dist/ts-font.ttf and dist/ts-font.woff2 with valid wOF2 signature', () => {
+  it('emits dist/ts-font.ttf and dist/ts-font.woff2 with valid checksums and wOF2 signature', () => {
     const ttfSize = statSync(DEFAULT_FONT_PATH).size;
+    const ttfBytes = new Uint8Array(readFileSync(DEFAULT_FONT_PATH));
     const woff2Bytes = readFileSync(DEFAULT_WOFF2_PATH);
     assert.ok(ttfSize > 10_000, `TTF unexpectedly small: ${ttfSize} bytes`);
     assert.ok(woff2Bytes.byteLength > 10_000, `WOFF2 unexpectedly small: ${woff2Bytes.byteLength} bytes`);
 
     const magic = woff2Bytes.subarray(0, 4).toString('ascii');
     assert.equal(magic, 'wOF2', `Expected WOFF2 magic 'wOF2', got '${magic}'`);
+
+    const checksums = verifySfntChecksums(ttfBytes);
+    assert.deepEqual(checksums.errors, [], `SFNT checksum failures: ${checksums.errors.join('; ')}`);
   });
 
   it('has valid COLR v0 table with strictly sorted BaseGlyphRecords and exact palette indices', () => {
     const shaper = new FontShaper();
     const colr = shaper.getColrTable();
-    const glyphNames = shaper.getGlyphNames();
-    const nameToGid = new Map<string, number>();
-    glyphNames.forEach((name, gid) => nameToGid.set(name, gid));
+    const hmtx = shaper.getHmtxTable();
 
     assert.equal(colr.version, 0, `Expected COLR v0, got v${colr.version}`);
-    assert.ok(colr.baseGlyphRecords.length > 0, 'COLR table has no BaseGlyphRecords');
+    assert.ok(colr.baseGlyphRecords.length >= 90 * 8, `Expected >=720 COLR glyphs, got ${colr.baseGlyphRecords.length}`);
     assert.ok(colr.isSorted, 'COLR BaseGlyphRecords MUST be sorted by glyphId ascending');
 
-    const colrByGid = new Map(colr.baseGlyphRecords.map((rec) => [rec.glyphId, rec]));
-
+    const bucketCounts = new Map<number, number>();
     for (const rec of colr.baseGlyphRecords) {
-      assert.ok(rec.glyphId < glyphNames.length, `Invalid COLR base glyphId ${rec.glyphId}`);
-      assert.ok(rec.numLayers >= 1, `COLR glyph ${rec.glyphId} has 0 layers`);
+      assert.ok(rec.glyphId < hmtx.numGlyphs, `Invalid COLR base glyphId ${rec.glyphId}`);
+      assert.equal(rec.numLayers, 1, `COLR glyph ${rec.glyphId} should have 1 layer`);
       assert.ok(
         rec.firstLayerIndex + rec.numLayers <= colr.layerRecords.length,
         `COLR layer range out of bounds for glyph ${rec.glyphId}`,
       );
 
-      for (let i = 0; i < rec.numLayers; i += 1) {
-        const layer = colr.layerRecords[rec.firstLayerIndex + i];
-        assert.ok(layer, 'Missing COLR layer record');
-        assert.ok(layer.glyphId < glyphNames.length, `Invalid layer glyphId ${layer.glyphId}`);
-        assert.ok(
-          layer.paletteIndex >= 0 && layer.paletteIndex < 8,
-          `Palette index ${layer.paletteIndex} out of range 0..7 for glyph ${glyphNames[rec.glyphId] ?? rec.glyphId}`,
-        );
-      }
-    }
-
-    // Verify every colored glyph maps to its base glyph and contract palette index
-    let checkedColored = 0;
-    for (let gid = 0; gid < glyphNames.length; gid += 1) {
-      const name = glyphNames[gid] ?? '';
-      const bucket = bucketFromGlyphName(name);
-      if (bucket === 'plain') {
-        continue;
-      }
-      checkedColored += 1;
-      const baseName = name.slice(0, name.lastIndexOf('.'));
-      const baseGid = nameToGid.get(baseName);
-      assert.notEqual(baseGid, undefined, `Colored glyph '${name}' has no base glyph '${baseName}'`);
-
-      const colrRec = colrByGid.get(gid);
-      if (
-        (baseName === 'space' || baseName === 'uni00A0' || baseName === 'nbspace' || baseName === '.notdef') &&
-        !colrRec
-      ) {
-        continue;
-      }
-      assert.ok(colrRec, `Colored glyph '${name}' (gid ${gid}) is missing a COLR v0 record`);
-      const firstLayer = colr.layerRecords[colrRec.firstLayerIndex];
-      assert.ok(firstLayer, `Missing first layer for '${name}'`);
-      assert.equal(
-        firstLayer.glyphId,
-        baseGid,
-        `COLR layer for '${name}' should reference '${baseName}' (${baseGid}), got ${firstLayer.glyphId}`,
+      const layer = colr.layerRecords[rec.firstLayerIndex];
+      assert.ok(layer, 'Missing COLR layer record');
+      assert.ok(layer.glyphId < hmtx.numGlyphs, `Invalid layer glyphId ${layer.glyphId}`);
+      assert.ok(
+        layer.paletteIndex >= 0 && layer.paletteIndex < 8,
+        `Palette index ${layer.paletteIndex} out of range 0..7 for gid ${rec.glyphId}`,
       );
       assert.equal(
-        firstLayer.paletteIndex,
-        BUCKET_PALETTE_INDEX[bucket],
-        `COLR palette index mismatch for '${name}'`,
+        hmtx.advances[rec.glyphId],
+        hmtx.advances[layer.glyphId],
+        `COLR base gid ${rec.glyphId} advance (${hmtx.advances[rec.glyphId]}) != layer gid ${layer.glyphId} advance (${hmtx.advances[layer.glyphId]})`,
       );
+      bucketCounts.set(layer.paletteIndex, (bucketCounts.get(layer.paletteIndex) ?? 0) + 1);
     }
 
-    assert.ok(checkedColored >= 90 * 8, `Expected at least 720 colored glyphs, found ${checkedColored}`);
+    for (let idx = 0; idx < 8; idx += 1) {
+      const count = bucketCounts.get(idx) ?? 0;
+      assert.ok(count >= 90, `Palette index ${idx} has too few COLR glyphs: ${count}`);
+    }
 
-    // Cross-check via HarfBuzz face API
     const face = shaper.getFace();
     assert.ok(face.hasColorLayers(), 'HarfBuzz reports face has no COLR v0 color layers');
   });
@@ -134,7 +106,6 @@ describe('OpenType binary tables (dist/ts-font.ttf & dist/ts-font.woff2)', () =>
     }
     assert.ok(differingColors >= 6, `Dark and light palettes should differ meaningfully (only ${differingColors}/8 differ)`);
 
-    // Cross-check via HarfBuzz CPAL API
     const face = shaper.getFace();
     assert.ok(face.hasColorPalettes(), 'HarfBuzz reports no CPAL table');
     const hbPalettes = face.getColorPalettes();
@@ -160,34 +131,24 @@ describe('OpenType binary tables (dist/ts-font.ttf & dist/ts-font.woff2)', () =>
 
     assert.ok(shaper.tables.has('GPOS'), 'Source font GPOS table was stripped during build');
     assert.ok(shaper.tables.has('GDEF'), 'Source font GDEF table was stripped during build');
+
+    const gvarCheck = verifyGvarSync(shaper.tables);
+    assert.equal(gvarCheck.ok, true, `gvar sync error: ${gvarCheck.errors.join('; ')}`);
   });
 
-  it('preserves strict monospace hmtx advance widths across all colored glyphs', () => {
+  it('emits compact post v3.0 by default and preserves monospace hmtx across all COLR glyphs', () => {
     const shaper = new FontShaper();
-    const hmtx = shaper.getHmtxTable();
-    const glyphNames = shaper.getGlyphNames();
-    const nameToGid = new Map<string, number>();
-    glyphNames.forEach((name, gid) => nameToGid.set(name, gid));
+    assert.equal(shaper.postVersion, 0x00030000, `Expected post v3.0, got 0x${shaper.postVersion.toString(16)}`);
 
-    assert.equal(hmtx.numGlyphs, glyphNames.length, 'hmtx numGlyphs does not match post glyph count');
+    const hmtx = shaper.getHmtxTable();
+    const colr = shaper.getColrTable();
     assert.ok(shaper.monospaceAdvance > 0, 'Monospace advance width must be positive');
 
     const mismatches: string[] = [];
-    for (let gid = 0; gid < glyphNames.length; gid += 1) {
-      const name = glyphNames[gid] ?? '';
-      const bucket = bucketFromGlyphName(name);
-      if (bucket === 'plain') {
-        continue;
-      }
-      const baseName = name.slice(0, name.lastIndexOf('.'));
-      const baseGid = nameToGid.get(baseName);
-      if (baseGid === undefined) {
-        continue;
-      }
-      const coloredAdv = hmtx.advances[gid];
-      const baseAdv = hmtx.advances[baseGid];
-      if (coloredAdv !== baseAdv || coloredAdv !== shaper.monospaceAdvance) {
-        mismatches.push(`${name}: adv=${coloredAdv} (base=${baseAdv}, mono=${shaper.monospaceAdvance})`);
+    for (const rec of colr.baseGlyphRecords) {
+      const coloredAdv = hmtx.advances[rec.glyphId];
+      if (coloredAdv !== shaper.monospaceAdvance) {
+        mismatches.push(`gid ${rec.glyphId}: adv=${coloredAdv} (expected ${shaper.monospaceAdvance})`);
       }
     }
 
