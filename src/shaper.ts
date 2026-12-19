@@ -1,28 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Blob as HbBlob, Buffer as HbBuffer, Face, Feature, Font, shape } from 'harfbuzzjs';
+import {
+  CPAL_USABLE_WITH_DARK_BACKGROUND,
+  CPAL_USABLE_WITH_LIGHT_BACKGROUND,
+} from './colr-cpal.ts';
+import {
+  BUCKETS,
+  BUCKET_PALETTE_INDEX,
+  COLORED_BUCKETS,
+} from './grammar/themes.ts';
+import type { ColorBucket, ColoredBucket } from './grammar/themes.ts';
+import { verifyGvarSync, verifySfntChecksums } from './sfnt.ts';
 
-export const BUCKETS = ['plain', 'cmt', 'str', 'kw', 'num', 'fn', 'type', 'op', 'dec'] as const;
-export type ColorBucket = (typeof BUCKETS)[number];
-
-export const COLORED_BUCKETS = ['cmt', 'str', 'kw', 'num', 'fn', 'type', 'op', 'dec'] as const;
-export type ColoredBucket = (typeof COLORED_BUCKETS)[number];
-
-export const BUCKET_PALETTE_INDEX: Readonly<Record<ColoredBucket, number>> = {
-  cmt: 0,
-  str: 1,
-  kw: 2,
-  num: 3,
-  fn: 4,
-  type: 5,
-  op: 6,
-  dec: 7,
+export {
+  BUCKETS,
+  BUCKET_PALETTE_INDEX,
+  COLORED_BUCKETS,
+  CPAL_USABLE_WITH_DARK_BACKGROUND,
+  CPAL_USABLE_WITH_LIGHT_BACKGROUND,
+  verifyGvarSync,
+  verifySfntChecksums,
 };
+export type { ColorBucket, ColoredBucket };
 
 export const PALETTE_INDEX_BUCKET: readonly ColoredBucket[] = COLORED_BUCKETS;
-
-export const CPAL_USABLE_WITH_LIGHT_BACKGROUND = 0x0001;
-export const CPAL_USABLE_WITH_DARK_BACKGROUND = 0x0002;
 
 export const DEFAULT_FONT_PATH = fileURLToPath(new URL('../dist/ts-font.ttf', import.meta.url));
 export const DEFAULT_WOFF2_PATH = fileURLToPath(new URL('../dist/ts-font.woff2', import.meta.url));
@@ -182,11 +184,18 @@ export function parseSfntTables(data: Uint8Array): Map<string, Uint8Array> {
   return tables;
 }
 
-export function parsePostV2GlyphNames(postData: Uint8Array): string[] {
+export function parsePostVersion(postData: Uint8Array): number {
+  if (postData.byteLength < 4) {
+    throw new Error(`Invalid post table: too short (${postData.byteLength} bytes)`);
+  }
+  return new DataView(postData.buffer, postData.byteOffset, postData.byteLength).getUint32(0, false);
+}
+
+export function parsePostV2GlyphNames(postData: Uint8Array): string[] | undefined {
   const view = new DataView(postData.buffer, postData.byteOffset, postData.byteLength);
   const version = view.getUint32(0, false);
   if (version !== 0x00020000) {
-    throw new Error(`Unsupported post table version: 0x${version.toString(16)} (expected 0x20000)`);
+    return undefined;
   }
 
   const numGlyphs = view.getUint16(32, false);
@@ -385,16 +394,22 @@ export class FontShaper {
   readonly tables: Map<string, Uint8Array>;
   readonly upem: number;
   readonly monospaceAdvance: number;
+  readonly postVersion: number;
 
   readonly #face: Face;
   readonly #font: Font;
-  readonly #glyphNames: string[];
+  readonly #glyphNames: string[] | undefined;
   readonly #defaultFeatures: Feature[];
   readonly #colrBucketByGid: Map<number, ColoredBucket>;
 
-  constructor(fontPath: string = DEFAULT_FONT_PATH) {
-    this.fontPath = fontPath;
-    this.rawBytes = new Uint8Array(readFileSync(fontPath));
+  constructor(source: string | Uint8Array = DEFAULT_FONT_PATH, label?: string) {
+    if (typeof source === 'string') {
+      this.fontPath = source;
+      this.rawBytes = new Uint8Array(readFileSync(source));
+    } else {
+      this.fontPath = label ?? '<memory>';
+      this.rawBytes = source;
+    }
     this.tables = parseSfntTables(this.rawBytes);
 
     const blob = new HbBlob(this.rawBytes);
@@ -404,8 +419,11 @@ export class FontShaper {
     this.#defaultFeatures = buildFeatures(['+calt']);
 
     const postData = this.requireTable('post');
+    this.postVersion = parsePostVersion(postData);
     this.#glyphNames = parsePostV2GlyphNames(postData);
 
+    // Primary color bucket source of truth: COLR v0 table (`glyphId -> paletteIndex -> bucket`).
+    // Works identically on post v3.0 web fonts and directly verifies what Chrome paints.
     this.#colrBucketByGid = new Map();
     const colrData = this.tables.get('COLR');
     if (colrData) {
@@ -426,6 +444,10 @@ export class FontShaper {
     this.monospaceAdvance = this.#font.glyphHAdvance(spaceGid);
   }
 
+  static fromBytes(bytes: Uint8Array, label = '<memory>'): FontShaper {
+    return new FontShaper(bytes, label);
+  }
+
   requireTable(tag: string): Uint8Array {
     const table = this.tables.get(tag);
     if (!table) {
@@ -442,7 +464,7 @@ export class FontShaper {
     return this.#font;
   }
 
-  getGlyphNames(): readonly string[] {
+  getGlyphNames(): readonly string[] | undefined {
     return this.#glyphNames;
   }
 
@@ -478,12 +500,13 @@ export class FontShaper {
 
     for (const info of infos) {
       const glyphId = info.codepoint;
-      const glyphName = this.#glyphNames[glyphId] ?? this.#font.glyphName(glyphId);
+      const glyphName = this.#glyphNames?.[glyphId] ?? `gid${glyphId}`;
       const cp = text.codePointAt(info.cluster);
       const char = cp !== undefined ? String.fromCodePoint(cp) : '';
 
-      const suffixBucket = bucketFromGlyphName(glyphName);
-      const bucket = suffixBucket !== 'plain' ? suffixBucket : (this.#colrBucketByGid.get(glyphId) ?? 'plain');
+      // COLR v0 is the authoritative color mapping; fall back to post v2 suffix only if absent (e.g. space.cmt).
+      const colrBucket = this.#colrBucketByGid.get(glyphId);
+      const bucket = colrBucket ?? bucketFromGlyphName(glyphName);
 
       result.push({
         char,

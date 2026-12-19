@@ -6,7 +6,7 @@ export default defineConfig({
     browser: true,
     builtin: true,
   },
-  ignorePatterns: ['dist/**', 'node_modules/**'],
+  ignorePatterns: ['dist/**', 'site/**', 'node_modules/**', '.cache/**'],
   plugins: ['promise', 'unicorn', 'typescript', 'import', 'oxc'],
   options: {
     typeAware: true,

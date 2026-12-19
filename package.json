@@ -1,27 +1,50 @@
 {
   "name": "ts-font",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "OpenType COLR/CPAL + GSUB font with built-in TypeScript & JavaScript syntax highlighting.",
+  "description": "OpenType COLR/CPAL + GSUB font compiler that bakes syntax highlighting directly into any monospace TrueType/WOFF2 font.",
   "engines": {
     "node": ">=24"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "ts-font": "./dist/cli.js"
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/cli.js"
+  ],
   "scripts": {
-    "build:font": "python3 build/build_font.py",
-    "test": "pnpm run typecheck && pnpm run test:node",
-    "test:node": "node --test test/**/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "build": "tsdown",
+    "build:font": "node src/cli.ts",
+    "fmt": "oxfmt src test scripts web tsdown.config.ts oxlint.config.ts",
+    "fmt:check": "oxfmt --check src test scripts web tsdown.config.ts oxlint.config.ts",
     "lint": "oxlint",
-    "lint:py": "uvx ruff check build/ && uvx basedpyright --pythonpath \"$(which python3)\" build/",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run typecheck && pnpm run test:node",
+    "test:node": "node --test test/*.test.ts",
+    "test:e2e": "node --test test/e2e/*.test.ts",
     "benchmark": "node scripts/benchmark.ts",
+    "validate:corpus": "node scripts/validate-corpus.ts",
     "preview:render": "node scripts/render-preview.ts",
-    "preflight": "pnpm run typecheck && pnpm run lint && pnpm run lint:py && pnpm run test:node"
+    "preflight": "pnpm run typecheck && pnpm run lint && pnpm run fmt:check && pnpm run test:node && pnpm run test:e2e"
+  },
+  "dependencies": {
+    "wawoff2": "^2.0.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "harfbuzzjs": "^1.6.4",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.94.0",
+    "playwright-core": "^1.66.1",
+    "tsdown": "^0.23.10",
     "tsrs": "^7.1.0-beta.tsrs4",
     "typescript": "^5.9.0"
   }
