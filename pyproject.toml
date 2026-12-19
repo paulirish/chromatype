@@ -1,0 +1,38 @@
+[project]
+name = "ts-font"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+preview = true
+line-length = 100
+exclude = [".git", "node_modules", "dist", ".venv", "__pycache__"]
+
+[tool.ruff.lint]
+select = [
+    "E",       # pycodestyle errors
+    "F",       # pyflakes
+    "I",       # isort
+    "UP",      # pyupgrade
+    "B006",    # mutable-argument-default
+    "B008",    # function-call-in-default-argument
+    "RUF012",  # mutable-class-default
+    "S110",    # try-except-pass
+    "BLE001",  # blind-except
+    "TRY203",  # useless-try-except
+    "PGH003",  # blanket-type-ignore
+    "SIM102",  # collapsible-if
+    "SIM117",  # multiple-with-statements
+    "PLR1702", # too-many-nested-blocks
+]
+
+[tool.ruff.lint.pylint]
+max-nested-blocks = 5
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+reportExplicitAny = "error"
+pythonVersion = "3.12"
+pythonPlatform = "Linux"
+exclude = ["node_modules", "dist", ".venv", "__pycache__"]
