@@ -1,0 +1,152 @@
+import { patchFont } from "../src/index.ts";
+import type { PatchFontOptions, PatchFontStats } from "../src/index.ts";
+import { isWoff2 } from "../src/sfnt.ts";
+
+export type WorkerRequest =
+  | {
+      type: "load-source";
+      id: number;
+      fileName: string;
+      bytes: ArrayBuffer;
+      options: PatchFontOptions;
+    }
+  | {
+      type: "compile";
+      id: number;
+      options: PatchFontOptions;
+    }
+  | {
+      type: "export-woff2";
+      id: number;
+      ttf: ArrayBuffer;
+    };
+
+export type WorkerResponse =
+  | {
+      type: "compiled";
+      id: number;
+      fileName: string;
+      sourceBytes: number;
+      ttf: ArrayBuffer;
+      stats: PatchFontStats;
+    }
+  | {
+      type: "woff2-ready";
+      id: number;
+      woff2: ArrayBuffer;
+      compressMs: number;
+    }
+  | {
+      type: "error";
+      id: number;
+      message: string;
+    };
+
+let cachedTtf: Uint8Array | undefined;
+let cachedFileName = "JetBrainsMono-Regular.ttf";
+let cachedSourceBytes = 0;
+let cachedInputFormat: "ttf" | "woff2" = "ttf";
+
+function postReply(msg: WorkerResponse, transfer: Transferable[] = []): void {
+  globalThis.postMessage(msg, { transfer });
+}
+
+async function handleLoadSource(
+  msg: Extract<WorkerRequest, { type: "load-source" }>,
+): Promise<void> {
+  const raw = new Uint8Array(msg.bytes);
+  const inputFormat: "ttf" | "woff2" = isWoff2(raw) ? "woff2" : "ttf";
+  const decompressed =
+    inputFormat === "woff2" ? await (await import("../src/woff2.ts")).decompressWoff2(raw) : raw;
+
+  const result = await patchFont(decompressed, {
+    ...msg.options,
+    includeWoff2: false,
+  });
+
+  // Only commit the new source font after patching succeeds so errors preserve previous working font
+  cachedTtf = decompressed;
+  cachedFileName = msg.fileName;
+  cachedSourceBytes = raw.byteLength;
+  cachedInputFormat = inputFormat;
+
+  const ttfCopy = result.ttf.slice().buffer;
+  postReply(
+    {
+      type: "compiled",
+      id: msg.id,
+      fileName: cachedFileName,
+      sourceBytes: cachedSourceBytes,
+      ttf: ttfCopy,
+      stats: { ...result.stats, inputFormat: cachedInputFormat },
+    },
+    [ttfCopy],
+  );
+}
+
+async function handleCompile(msg: Extract<WorkerRequest, { type: "compile" }>): Promise<void> {
+  if (!cachedTtf) {
+    throw new Error("No source font loaded yet");
+  }
+  const result = await patchFont(cachedTtf, {
+    ...msg.options,
+    includeWoff2: false,
+  });
+  const ttfCopy = result.ttf.slice().buffer;
+  postReply(
+    {
+      type: "compiled",
+      id: msg.id,
+      fileName: cachedFileName,
+      sourceBytes: cachedSourceBytes,
+      ttf: ttfCopy,
+      stats: { ...result.stats, inputFormat: cachedInputFormat },
+    },
+    [ttfCopy],
+  );
+}
+
+async function handleExportWoff2(
+  msg: Extract<WorkerRequest, { type: "export-woff2" }>,
+): Promise<void> {
+  const start = performance.now();
+  const { compressWoff2 } = await import("../src/woff2.ts");
+  const woff2 = await compressWoff2(new Uint8Array(msg.ttf));
+  const woff2Copy = woff2.slice().buffer;
+  postReply(
+    {
+      type: "woff2-ready",
+      id: msg.id,
+      woff2: woff2Copy,
+      compressMs: performance.now() - start,
+    },
+    [woff2Copy],
+  );
+}
+
+globalThis.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
+  const msg = event.data;
+  const run = async (): Promise<void> => {
+    try {
+      switch (msg.type) {
+        case "load-source":
+          await handleLoadSource(msg);
+          break;
+        case "compile":
+          await handleCompile(msg);
+          break;
+        case "export-woff2":
+          await handleExportWoff2(msg);
+          break;
+        default: {
+          const _exhaustive: never = msg;
+          throw new Error(`Unknown worker request: ${String(_exhaustive)}`);
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      postReply({ type: "error", id: msg.id, message });
+    }
+  };
+  void run();
+});
