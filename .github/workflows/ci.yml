@@ -44,5 +44,5 @@ jobs:
       - name: Run preflight (typecheck, lint, fmt, unit, Chrome E2E)
         run: pnpm run preflight
 
-      - name: Run accuracy benchmark
-        run: pnpm run benchmark
+      - name: Run accuracy benchmark (TypeScript + all 7 packed languages)
+        run: pnpm run benchmark && pnpm run benchmark -- --all
