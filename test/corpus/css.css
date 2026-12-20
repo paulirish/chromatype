@@ -1,0 +1,137 @@
+/* ChromaType CSS Corpus: modern layers, nesting, custom properties, color functions, & selectors */
+@layer reset, tokens, layout, components, utilities;
+
+@import url("https://fonts.example.com/jetbrains-mono.css");
+
+@font-palette-values --chromatype-dark {
+  font-family: "JetBrains Mono Chroma";
+  base-palette: 0;
+}
+
+@layer tokens {
+  :root {
+    --bg-canvas: #0d1117;
+    --bg-surface: oklch(18% 0.015 260);
+    --fg-primary: light-dark(#1f2328, #e6edf3);
+    --accent-blue: #79c0ff;
+    --radius-md: 0.75rem;
+    --spacing-unit: 4px;
+    --grid-gap: clamp(0.75rem, 2vw, 1.5rem);
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+@media (prefers-color-scheme: light) and (min-width: 768px) {
+  :root {
+    --bg-canvas: #ffffff;
+    --bg-surface: #f6f8fa;
+  }
+}
+
+@container sidebar (inline-size > 320px) {
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@keyframes pulse-border {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0.4;
+    transform: scale(0.98);
+  }
+}
+
+@layer layout {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--fg-primary);
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+
+  #app-shell {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 1.25rem;
+    gap: var(--grid-gap);
+  }
+}
+
+@layer components {
+  .control-rail {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 1px solid color-mix(in oklch, var(--fg-primary) 14%, transparent);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  }
+
+  .btn-primary:hover,
+  .btn-primary:focus-visible {
+    background-color: oklch(62% 0.19 255);
+    outline: 2px solid #79c0ff;
+    outline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .code-stage::selection {
+    background-color: #388bfd44;
+    color: inherit;
+  }
+
+  .lang-chip[data-active="true"]:not(:disabled) {
+    border-color: var(--accent-blue);
+    font-weight: 600;
+    transition:
+      border-color 150ms ease-out,
+      transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  pre.specimen-code > code {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-feature-settings:
+      "calt" 1,
+      "ss01" 0;
+    font-palette: dark;
+    tab-size: 2;
+    white-space: pre-wrap;
+  }
+
+  /* Adversarial inline comment with #fff, 12px, and "quotes" */
+  .hero-banner {
+    background-image: linear-gradient(135deg, #1a1b26 0%, #24283b 100%);
+    content: "url(/* not a comment */) 'single'";
+    z-index: 10 !important;
+    aspect-ratio: 16 / 9;
+    width: calc(100% - 2rem);
+    opacity: 0.95;
+  }
+}
+
+@layer utilities {
+  [hidden] {
+    display: none !important;
+  }
+}

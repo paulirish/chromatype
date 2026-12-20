@@ -39,6 +39,7 @@
     "wawoff2": "^2.0.1"
   },
   "devDependencies": {
+    "@pierre/highlights": "^0.7.0",
     "@types/node": "^24.0.0",
     "harfbuzzjs": "^1.6.4",
     "oxfmt": "^0.83.0",

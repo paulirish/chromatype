@@ -1,8 +1,26 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Lang } from "@pierre/highlights";
+import { listLanguages, patchFont } from "../src/index.ts";
 import { BUCKETS, FontShaper } from "../src/shaper.ts";
 import type { ColorBucket } from "../src/shaper.ts";
 import { classifyLine, tokenizeLine } from "../src/ts-oracle.ts";
+import { tokenizeDocumentWithPierre } from "./pierre-oracle.ts";
+import type { PierreOracleLine } from "./pierre-oracle.ts";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_BASE_FONT = resolve(REPO_ROOT, "fonts/JetBrainsMono-Regular.ttf");
+
+const CORPUS_FILES: Readonly<Record<string, { file: string; pierreLang: Lang }>> = {
+  json: { file: resolve(REPO_ROOT, "test/corpus/json.json"), pierreLang: "json" },
+  html: { file: resolve(REPO_ROOT, "test/corpus/html.html"), pierreLang: "html" },
+  python: { file: resolve(REPO_ROOT, "test/corpus/python.py"), pierreLang: "python" },
+  css: { file: resolve(REPO_ROOT, "test/corpus/css.css"), pierreLang: "css" },
+  sql: { file: resolve(REPO_ROOT, "test/corpus/sql.sql"), pierreLang: "sql" },
+  bash: { file: resolve(REPO_ROOT, "test/corpus/bash.sh"), pierreLang: "bash" },
+};
 
 const CORPUS: readonly string[] = [
   // --- Hero trace.cafe postMessage snippet ---
@@ -159,6 +177,26 @@ interface MiscolorEntry {
   examples: string[];
 }
 
+export interface BenchmarkReport {
+  language: string;
+  oracle: "typescript" | "pierre";
+  features: readonly string[];
+  fontPath: string;
+  corpusLines: number;
+  skippedLines: number;
+  elapsedMs: number;
+  totalAllChars: number;
+  matchedAllChars: number;
+  totalVisibleChars: number;
+  matchedVisibleChars: number;
+  totalTokens: number;
+  matchedTokens: number;
+  monospaceViolations: number;
+  lengthMismatches: number;
+  counters: Map<ColorBucket, BucketCounters>;
+  miscolors: Map<string, MiscolorEntry>;
+}
+
 function formatPct(num: number, den: number): string {
   if (den === 0) {
     return "  n/a ";
@@ -176,11 +214,12 @@ function initCounters(): Map<ColorBucket, BucketCounters> {
 
 function recordMiscolor(
   map: Map<string, MiscolorEntry>,
+  label: string,
   expected: ColorBucket,
   actual: ColorBucket,
   example: string,
 ): void {
-  const key = `${expected} -> ${actual}`;
+  const key = `${label} -> ${actual}`;
   let entry = map.get(key);
   if (!entry) {
     entry = { key, expected, actual, count: 0, examples: [] };
@@ -192,23 +231,7 @@ function recordMiscolor(
   }
 }
 
-interface BenchmarkReport {
-  fontPath: string;
-  corpusLines: number;
-  elapsedMs: number;
-  totalAllChars: number;
-  matchedAllChars: number;
-  totalVisibleChars: number;
-  matchedVisibleChars: number;
-  totalTokens: number;
-  matchedTokens: number;
-  monospaceViolations: number;
-  lengthMismatches: number;
-  counters: Map<ColorBucket, BucketCounters>;
-  miscolors: Map<string, MiscolorEntry>;
-}
-
-function scoreLineTokens(
+function scoreTsLineTokens(
   line: string,
   lineIdx: number,
   shapedBuckets: readonly ColorBucket[],
@@ -243,14 +266,93 @@ function scoreLineTokens(
       matched += 1;
     } else {
       const preview = tok.text.length > 28 ? `${tok.text.slice(0, 25)}...` : tok.text;
-      recordMiscolor(miscolors, tok.bucket, firstActual, `L${lineIdx + 1}:${preview}`);
+      recordMiscolor(miscolors, tok.bucket, tok.bucket, firstActual, `L${lineIdx + 1}:${preview}`);
     }
   }
 
   return { total, matched };
 }
 
-function evaluateCorpus(shaper: FontShaper): BenchmarkReport {
+function scorePierreLineTokens(
+  oracleLine: PierreOracleLine,
+  shapedBuckets: readonly ColorBucket[],
+  miscolors: Map<string, MiscolorEntry>,
+): { total: number; matched: number } {
+  let total = 0;
+  let matched = 0;
+
+  for (const tok of oracleLine.tokens) {
+    if (tok.isWhitespace) {
+      continue;
+    }
+    total += 1;
+    let tokenMatches = true;
+    let firstActual: ColorBucket = tok.bucket;
+
+    for (let cp = tok.start; cp < tok.end; cp += 1) {
+      const ch = oracleLine.chars[cp]?.char ?? "";
+      if (ch === " " || ch === "\t") {
+        continue;
+      }
+      const actual = shapedBuckets[cp] ?? "plain";
+      if (actual !== tok.bucket) {
+        tokenMatches = false;
+        firstActual = actual;
+        break;
+      }
+    }
+
+    if (tokenMatches) {
+      matched += 1;
+    } else {
+      const preview = tok.text.length > 28 ? `${tok.text.slice(0, 25)}...` : tok.text;
+      const label = `${tok.pierreToken}(${tok.bucket})`;
+      recordMiscolor(
+        miscolors,
+        label,
+        tok.bucket,
+        firstActual,
+        `L${oracleLine.lineIndex + 1}:${preview}`,
+      );
+    }
+  }
+
+  return { total, matched };
+}
+
+function updateCharCounters(
+  counters: Map<ColorBucket, BucketCounters>,
+  expected: ColorBucket,
+  actual: ColorBucket,
+): boolean {
+  const expCounter = counters.get(expected);
+  const actCounter = counters.get(actual);
+  if (expCounter) {
+    expCounter.support += 1;
+  }
+  if (expected === actual) {
+    if (expCounter) {
+      expCounter.tp += 1;
+    }
+    return true;
+  }
+  if (expCounter) {
+    expCounter.fn += 1;
+  }
+  if (actCounter) {
+    actCounter.fp += 1;
+  }
+  return false;
+}
+
+/**
+ * Evaluate TypeScript corpus against `ts.createScanner` oracle (kept 100% compatible with
+ * `scripts/validate-corpus.ts`).
+ */
+function evaluateCorpus(
+  shaper: FontShaper,
+  features: readonly string[] = ["+calt"],
+): BenchmarkReport {
   const counters = initCounters();
   const miscolors = new Map<string, MiscolorEntry>();
 
@@ -267,7 +369,7 @@ function evaluateCorpus(shaper: FontShaper): BenchmarkReport {
 
   for (let lineIdx = 0; lineIdx < CORPUS.length; lineIdx += 1) {
     const line = CORPUS[lineIdx] ?? "";
-    const check = shaper.shapeWithMonospaceCheck(line);
+    const check = shaper.shapeWithMonospaceCheck(line, features);
     const oracleChars = classifyLine(line);
 
     if (!check.uniformAdvance) {
@@ -293,34 +395,108 @@ function evaluateCorpus(shaper: FontShaper): BenchmarkReport {
       }
 
       totalVisibleChars += 1;
-      const expCounter = counters.get(expected);
-      const actCounter = counters.get(actual);
-      if (expCounter) {
-        expCounter.support += 1;
-      }
-      if (expected === actual) {
+      if (updateCharCounters(counters, expected, actual)) {
         matchedVisibleChars += 1;
-        if (expCounter) {
-          expCounter.tp += 1;
-        }
-      } else {
-        if (expCounter) {
-          expCounter.fn += 1;
-        }
-        if (actCounter) {
-          actCounter.fp += 1;
-        }
       }
     }
 
-    const tokStats = scoreLineTokens(line, lineIdx, shapedBuckets, miscolors);
+    const tokStats = scoreTsLineTokens(line, lineIdx, shapedBuckets, miscolors);
     totalTokens += tokStats.total;
     matchedTokens += tokStats.matched;
   }
 
   return {
+    language: "typescript",
+    oracle: "typescript",
+    features,
     fontPath: shaper.fontPath,
     corpusLines: CORPUS.length,
+    skippedLines: 0,
+    elapsedMs: performance.now() - startMs,
+    totalAllChars,
+    matchedAllChars,
+    totalVisibleChars,
+    matchedVisibleChars,
+    totalTokens,
+    matchedTokens,
+    monospaceViolations,
+    lengthMismatches,
+    counters,
+    miscolors,
+  };
+}
+
+export function evaluateLanguageWithPierre(options: {
+  shaper: FontShaper;
+  language: string;
+  pierreLang: Lang;
+  corpusText: string;
+  features?: readonly string[];
+}): BenchmarkReport {
+  const { shaper, language, pierreLang, corpusText, features = ["+calt"] } = options;
+  const doc = tokenizeDocumentWithPierre(pierreLang, corpusText);
+  const counters = initCounters();
+  const miscolors = new Map<string, MiscolorEntry>();
+
+  let totalAllChars = 0;
+  let matchedAllChars = 0;
+  let totalVisibleChars = 0;
+  let matchedVisibleChars = 0;
+  let totalTokens = 0;
+  let matchedTokens = 0;
+  let monospaceViolations = 0;
+  let lengthMismatches = 0;
+
+  const startMs = performance.now();
+
+  for (const oracleLine of doc.lines) {
+    if (oracleLine.skippedReason || oracleLine.text.length === 0) {
+      continue;
+    }
+
+    const check = shaper.shapeWithMonospaceCheck(oracleLine.text, features);
+    if (!check.uniformAdvance) {
+      monospaceViolations += check.unexpectedAdvances.length;
+    }
+    if (check.chars.length !== oracleLine.chars.length) {
+      lengthMismatches += 1;
+      continue;
+    }
+
+    const shapedBuckets = check.chars.map((c) => c.bucket);
+    for (let i = 0; i < oracleLine.chars.length; i += 1) {
+      const oc = oracleLine.chars[i];
+      if (!oc) {
+        continue;
+      }
+      const actual = shapedBuckets[i] ?? "plain";
+
+      totalAllChars += 1;
+      if (oc.bucket === actual) {
+        matchedAllChars += 1;
+      }
+      if (oc.char === " " || oc.char === "\t") {
+        continue;
+      }
+
+      totalVisibleChars += 1;
+      if (updateCharCounters(counters, oc.bucket, actual)) {
+        matchedVisibleChars += 1;
+      }
+    }
+
+    const tokStats = scorePierreLineTokens(oracleLine, shapedBuckets, miscolors);
+    totalTokens += tokStats.total;
+    matchedTokens += tokStats.matched;
+  }
+
+  return {
+    language,
+    oracle: "pierre",
+    features,
+    fontPath: shaper.fontPath,
+    corpusLines: doc.scoredLines,
+    skippedLines: doc.skippedLines,
     elapsedMs: performance.now() - startMs,
     totalAllChars,
     matchedAllChars,
@@ -337,10 +513,12 @@ function evaluateCorpus(shaper: FontShaper): BenchmarkReport {
 
 function printReport(report: BenchmarkReport): void {
   const charsPerSec = Math.round((report.totalAllChars / Math.max(report.elapsedMs, 0.001)) * 1000);
-  console.log("=== ChromaType Accuracy Benchmark ===");
+  console.log(
+    `=== ChromaType Accuracy Benchmark [${report.language} | oracle=${report.oracle} | features=${report.features.join(",")}] ===`,
+  );
   console.log(`Font: ${report.fontPath}`);
   console.log(
-    `Corpus: ${report.corpusLines} lines, ${report.totalVisibleChars} visible chars, ${report.totalTokens} tokens`,
+    `Corpus: ${report.corpusLines} scored lines${report.skippedLines > 0 ? ` (${report.skippedLines} cross-line skipped)` : ""}, ${report.totalVisibleChars} visible chars, ${report.totalTokens} tokens`,
   );
   console.log(`Shaping time: ${report.elapsedMs.toFixed(1)} ms (${charsPerSec} chars/sec)`);
   console.log(
@@ -382,20 +560,161 @@ function printReport(report: BenchmarkReport): void {
   console.log("Top miscolored token patterns (expected -> actual):");
   for (const diff of sortedDiffs.slice(0, 15)) {
     console.log(
-      `  [${String(diff.count).padStart(3)}x] ${diff.key.padEnd(14)} ${diff.examples.join(", ")}`,
+      `  [${String(diff.count).padStart(3)}x] ${diff.key.padEnd(32)} ${diff.examples.join(", ")}`,
     );
   }
 }
 
-export { CORPUS, evaluateCorpus, printReport };
+export { CORPUS, CORPUS_FILES, evaluateCorpus, printReport };
 
-function runBenchmark(): void {
-  const shaper = new FontShaper();
-  printReport(evaluateCorpus(shaper));
+interface CliOptions {
+  lang?: string;
+  all: boolean;
+  oracle?: "typescript" | "pierre";
+  fontPath?: string;
+  feature?: string;
+}
+
+function parseCliArgs(argv: readonly string[]): CliOptions {
+  const opts: CliOptions = { all: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--all") {
+      opts.all = true;
+    } else if (arg === "--lang" && argv[i + 1]) {
+      opts.lang = argv[i + 1];
+      i += 1;
+    } else if (arg === "--oracle" && (argv[i + 1] === "typescript" || argv[i + 1] === "pierre")) {
+      opts.oracle = argv[i + 1] === "pierre" ? "pierre" : "typescript";
+      i += 1;
+    } else if (arg === "--font" && argv[i + 1]) {
+      opts.fontPath = argv[i + 1];
+      i += 1;
+    } else if (arg === "--feature" && argv[i + 1]) {
+      opts.feature = argv[i + 1];
+      i += 1;
+    }
+  }
+  return opts;
+}
+
+function evaluateOneLanguage(
+  shaper: FontShaper,
+  lang: string,
+  features: readonly string[],
+  oracleOverride?: "typescript" | "pierre",
+): BenchmarkReport {
+  if (lang === "typescript" && oracleOverride !== "pierre") {
+    return evaluateCorpus(shaper, features);
+  }
+  if (lang === "typescript") {
+    return evaluateLanguageWithPierre({
+      shaper,
+      language: "typescript",
+      pierreLang: "typescript",
+      corpusText: CORPUS.join("\n"),
+      features,
+    });
+  }
+  const spec = CORPUS_FILES[lang];
+  if (!spec) {
+    throw new Error(
+      `No corpus registered for language "${lang}". Known: typescript, ${Object.keys(CORPUS_FILES).join(", ")}`,
+    );
+  }
+  return evaluateLanguageWithPierre({
+    shaper,
+    language: lang,
+    pierreLang: spec.pierreLang,
+    corpusText: readFileSync(spec.file, "utf8"),
+    features,
+  });
+}
+
+function assertReportHealthy(report: BenchmarkReport): boolean {
+  if (report.monospaceViolations > 0 || report.lengthMismatches > 0) {
+    console.error(
+      `FAIL [${report.language}]: monospaceViolations=${report.monospaceViolations}, lengthMismatches=${report.lengthMismatches}`,
+    );
+    return false;
+  }
+  return true;
+}
+
+async function runBenchmarkCli(): Promise<void> {
+  const opts = parseCliArgs(process.argv.slice(2));
+
+  if (opts.all) {
+    const languages = listLanguages().map((l) => l.id);
+    const baseBytes = new Uint8Array(readFileSync(opts.fontPath ?? DEFAULT_BASE_FONT));
+    const patched = await patchFont(baseBytes, { languages, includeWoff2: false });
+    const shaper = FontShaper.fromBytes(patched.ttf, `in-memory(${languages.join(",")})`);
+    let allHealthy = true;
+
+    console.log(
+      `=== ChromaType Multi-Language Benchmark (${languages.length} languages | ${patched.stats.gsubLookupCount} GSUB lookups | ${(patched.stats.ttfBytes / 1024).toFixed(0)} KB TTF | ${patched.stats.elapsedMs.toFixed(0)} ms) ===\n`,
+    );
+    console.log("| Language   | Feature | Oracle     | Vis Acc | Tok Acc | Mono Err | Len Err |");
+    console.log("| ---------- | ------- | ---------- | ------: | ------: | -------: | ------: |");
+
+    for (const binding of patched.stats.languageBindings) {
+      const features =
+        binding.featureTag === "calt" ? ["+calt"] : ["-calt", `+${binding.featureTag}`];
+      const report = evaluateOneLanguage(shaper, binding.languageId, features, opts.oracle);
+      const visPct = formatPct(report.matchedVisibleChars, report.totalVisibleChars).trim();
+      const tokPct = formatPct(report.matchedTokens, report.totalTokens).trim();
+      console.log(
+        `| ${binding.languageId.padEnd(10)} | ${binding.featureTag.padEnd(7)} | ${report.oracle.padEnd(10)} | ${visPct.padStart(7)} | ${tokPct.padStart(7)} | ${String(report.monospaceViolations).padStart(8)} | ${String(report.lengthMismatches).padStart(7)} |`,
+      );
+      if (!assertReportHealthy(report)) {
+        allHealthy = false;
+      }
+    }
+
+    if (!allHealthy) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (opts.lang) {
+    let shaper: FontShaper;
+    let features: readonly string[];
+    if (opts.fontPath) {
+      shaper = new FontShaper(opts.fontPath);
+      features = opts.feature
+        ? opts.feature === "calt"
+          ? ["+calt"]
+          : ["-calt", `+${opts.feature}`]
+        : ["+calt"];
+    } else {
+      const baseBytes = new Uint8Array(readFileSync(DEFAULT_BASE_FONT));
+      const patched = await patchFont(baseBytes, {
+        languages: [opts.lang],
+        includeWoff2: false,
+      });
+      shaper = FontShaper.fromBytes(patched.ttf, `in-memory(${opts.lang})`);
+      features = ["+calt"];
+    }
+
+    const report = evaluateOneLanguage(shaper, opts.lang, features, opts.oracle);
+    printReport(report);
+    if (!assertReportHealthy(report)) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  const shaper = new FontShaper(opts.fontPath);
+  const report = evaluateCorpus(shaper);
+  printReport(report);
+  if (!assertReportHealthy(report)) {
+    process.exitCode = 1;
+  }
 }
 
 const isMain =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  runBenchmark();
+  await runBenchmarkCli();
 }

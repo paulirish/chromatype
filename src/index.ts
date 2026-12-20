@@ -182,11 +182,21 @@ export async function patchFont(
   }
   const emptyContourGids = getEmptyContourGlyphIds(tables, candidateBaseGids);
 
+  const languageIds =
+    options.languages && options.languages.length > 0 ? options.languages : ["typescript"];
+  const uniqueLangIds = [...new Set(languageIds)];
+  const languages = uniqueLangIds.map(getLanguage);
+
+  const extraTransientSuffixes = languages.flatMap((lang) => lang.extraTransientSuffixes ?? []);
+  const extraSingleCharStates = languages.flatMap((lang) => lang.extraSingleCharStates ?? []);
+
   const atlas = createGlyphAtlas({
     cmap,
     advances,
     emptyContourGids,
     baseNumGlyphs: numGlyphs,
+    extraTransientSuffixes,
+    extraSingleCharStates,
   });
 
   // Also check any lexExtraGids for empty contours so COLR never references empty outlines
@@ -196,10 +206,6 @@ export async function patchFont(
       ? atlas.colrEntries
       : atlas.colrEntries.filter((entry) => !extraEmpty.has(entry.layerGlyphId));
 
-  const languageIds =
-    options.languages && options.languages.length > 0 ? options.languages : ["typescript"];
-  const uniqueLangIds = [...new Set(languageIds)];
-  const languages = uniqueLangIds.map(getLanguage);
   const { spec: gsubSpec, bindings: languageBindings } = compileLanguagesToGsubSpec(
     atlas,
     languages,

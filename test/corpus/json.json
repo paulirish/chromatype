@@ -1,0 +1,38 @@
+{
+  "name": "chromatype",
+  "version": "1.2.0",
+  "private": false,
+  "description": "OpenType COLR/CPAL + GSUB syntax highlighting compiler",
+  "homepage": "https://chromatype.example.com/docs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "keywords": ["opentype", "colr", "cpal", "gsub", "woff2", "syntax-highlighting"],
+  "features": {
+    "primary": "calt",
+    "stylisticSets": ["ss01", "ss02", "ss03", "ss04", "ss05", "ss06"],
+    "zeroRuntimeJs": true,
+    "preserveGpos": true,
+    "preserveGdef": true,
+    "allowProportional": false,
+    "deprecatedOption": null
+  },
+  "metrics": {
+    "targetBuildMs": 45.5,
+    "maxWoff2Kb": 128,
+    "minContrastRatio": 4.5,
+    "zero": 0,
+    "negativeOffset": -12,
+    "scientificSmall": 1.25e-4,
+    "scientificLarge": 6.022e23,
+    "escaped": "say \"hello\" and C:\\Users\\dev\\",
+    "urlWithSlashes": "https://api.example.com/v2/fonts?format=woff2&theme=owl",
+    "empty": "",
+    "nested": [
+      { "id": 1, "active": true, "score": 99.7, "note": null },
+      { "id": 2, "active": false, "score": 0.0, "note": "/* not a comment */" },
+      { "id": 3, "active": true, "score": -3.14, "note": "// also a string" }
+    ]
+  }
+}

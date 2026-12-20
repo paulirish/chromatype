@@ -58,15 +58,31 @@ export interface GlyphAtlas {
   charsGids(chars: string, suffix?: string): number[];
 }
 
+export interface SingleCharStateSpec {
+  readonly char: string;
+  readonly suffix: string;
+}
+
 export interface CreateGlyphAtlasOptions {
   cmap: ReadonlyMap<number, number>;
   advances: Uint16Array;
   emptyContourGids: ReadonlySet<number>;
   baseNumGlyphs: number;
+  /** Additional whole-lexAllGids transient FSM suffixes requested by selected languages. */
+  extraTransientSuffixes?: readonly string[];
+  /** Additional single-character transient states requested by selected languages. */
+  extraSingleCharStates?: readonly SingleCharStateSpec[];
 }
 
 export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
-  const { cmap, advances, emptyContourGids, baseNumGlyphs } = options;
+  const {
+    cmap,
+    advances,
+    emptyContourGids,
+    baseNumGlyphs,
+    extraTransientSuffixes = [],
+    extraSingleCharStates = [],
+  } = options;
 
   const asciiGids = new Map<number, number>();
   const missing: string[] = [];
@@ -155,8 +171,9 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
     }
   }
 
-  // Transient FSM state glyphs
-  for (const suffix of LEX_TRANSIENT_SUFFIXES) {
+  // Transient FSM state glyphs (base + language-requested on-demand states)
+  const transientSuffixes = new Set<string>([...LEX_TRANSIENT_SUFFIXES, ...extraTransientSuffixes]);
+  for (const suffix of transientSuffixes) {
     for (const baseGid of lexAllGids) {
       allocateVariant(baseGid, suffix);
     }
@@ -167,6 +184,14 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
 
   const braceLeftGid = asciiGids.get("{".charCodeAt(0)) ?? 0;
   allocateVariant(braceLeftGid, TEMPLATE_EXPR_OPEN_SUFFIX);
+
+  for (const spec of extraSingleCharStates) {
+    const gid = asciiGids.get(spec.char.charCodeAt(0));
+    if (gid === undefined) {
+      throw new Error(`Extra transient state char '${spec.char}' is not in ASCII atlas`);
+    }
+    allocateVariant(gid, spec.suffix);
+  }
 
   for (const ch of HEX_CHARS) {
     const baseGid = asciiGids.get(ch.charCodeAt(0)) ?? 0;
@@ -223,13 +248,14 @@ export function buildSharedHelperLookups(atlas: GlyphAtlas): GsubLookupSpec[] {
   const zip = (from: readonly number[], to: readonly number[]): [number, number][] =>
     from.map((g, i) => [g, to[i] ?? g]);
 
-  const ident = atlas.charsGids(IDENT_CHARS);
   const hexBase = atlas.charsGids(HEX_CHARS);
-  const atGid = atlas.charGid("@");
-  const decBase = [atGid, ...ident];
-  const decIdent = [atlas.variantGid(atGid, "dec"), ...atlas.charsGids(IDENT_CHARS, "dec")];
-  const opBase = atlas.charsGids(OPERATOR_CHARS);
-  const opColor = atlas.charsGids(OPERATOR_CHARS, "op");
+  const unsafeJoinChars = atlas.charsGids(`${IDENT_CHARS}-<#/:.`);
+  const allPrint = atlas.allPrintGids;
+  const toBucketPairs = (bucket: ColoredBucket): [number, number][] =>
+    zip(
+      allPrint,
+      allPrint.map((g) => atlas.variantGid(g, bucket)),
+    );
 
   return [
     {
@@ -297,34 +323,22 @@ export function buildSharedHelperLookups(atlas: GlyphAtlas): GsubLookupSpec[] {
       name: "to_hex",
       pairs: zip(hexBase, atlas.charsGids(HEX_CHARS, HEX_TRANSIENT_SUFFIX)),
     },
-    { kind: "single", name: "to_kw", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "kw")) },
-    {
-      kind: "single",
-      name: "to_num",
-      pairs: zip(
-        atlas.allPrintGids,
-        atlas.allPrintGids.map((g) => atlas.variantGid(g, "num")),
-      ),
-    },
-    { kind: "single", name: "to_fn", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "fn")) },
-    { kind: "single", name: "to_type", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "type")) },
-    { kind: "single", name: "to_dec", pairs: zip(decBase, decIdent) },
-    { kind: "single", name: "to_op", pairs: zip(opBase, opColor) },
+    { kind: "single", name: "to_kw", pairs: toBucketPairs("kw") },
+    { kind: "single", name: "to_num", pairs: toBucketPairs("num") },
+    { kind: "single", name: "to_fn", pairs: toBucketPairs("fn") },
+    { kind: "single", name: "to_type", pairs: toBucketPairs("type") },
+    { kind: "single", name: "to_dec", pairs: toBucketPairs("dec") },
+    { kind: "single", name: "to_op", pairs: toBucketPairs("op") },
     // Identity (delta=0) lookup used solely to trigger HarfBuzz UNSAFE_TO_BREAK across adjacent
-    // identifier glyphs so browsers reshape whole words incrementally during live <textarea> typing.
-    { kind: "single", name: "noop_ident", pairs: zip(ident, ident) },
+    // word/tag/property glyphs so browsers reshape whole tokens incrementally during live typing.
+    { kind: "single", name: "noop_ident", pairs: zip(unsafeJoinChars, unsafeJoinChars) },
     {
       kind: "chain",
       name: "mark_ident_unsafe",
       rules: [
         {
-          backtrack: [ident],
-          input: [ident],
-          actions: [{ sequenceIndex: 0, lookupName: "noop_ident" }],
-        },
-        {
-          backtrack: [[atlas.charGid(".")]],
-          input: [ident],
+          backtrack: [unsafeJoinChars],
+          input: [unsafeJoinChars],
           actions: [{ sequenceIndex: 0, lookupName: "noop_ident" }],
         },
       ],
@@ -343,6 +357,8 @@ export interface WordLengthLookupOptions {
   accessorWords?: ReadonlySet<string>;
   guardMemberDot?: boolean;
   guardCallAndColonAll?: boolean;
+  /** Match ASCII letters case-insensitively using 2-glyph [lower, upper] sets (no permutations). */
+  caseInsensitive?: boolean;
 }
 
 export function buildWordLengthLookups(options: WordLengthLookupOptions): {
@@ -360,6 +376,7 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
     accessorWords,
     guardMemberDot = true,
     guardCallAndColonAll = false,
+    caseInsensitive = false,
   } = options;
 
   const byLen = new Map<number, string[]>();
@@ -391,7 +408,14 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
     const rules: ChainRuleSpec[] = [];
 
     for (const word of group) {
-      const input: GlyphSet[] = [...word].map((ch) => [atlas.charGid(ch)]);
+      const input: GlyphSet[] = [...word].map((ch) => {
+        if (!caseInsensitive) {
+          return [atlas.charGid(ch)];
+        }
+        const lower = ch.toLowerCase();
+        const upper = ch.toUpperCase();
+        return lower === upper ? [atlas.charGid(ch)] : [atlas.charGid(lower), atlas.charGid(upper)];
+      });
       const isContextual = contextualWords?.has(word) ?? false;
       const isAccessor = accessorWords?.has(word) ?? false;
 
@@ -436,6 +460,8 @@ export interface LanguageGrammar {
   readonly name: string;
   readonly shortName: string;
   readonly sampleCode: string;
+  readonly extraTransientSuffixes?: readonly string[];
+  readonly extraSingleCharStates?: readonly SingleCharStateSpec[];
   buildLookups(atlas: GlyphAtlas): { lookups: GsubLookupSpec[]; featureLookups: string[] };
 }
 

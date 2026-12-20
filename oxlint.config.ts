@@ -109,6 +109,33 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ["src/**", "web/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              { name: "vitest", message: "Please use node:test instead of vitest." },
+              { name: "@jest/globals", message: "Please use node:test instead of Jest globals." },
+              {
+                name: "@pierre/highlights",
+                message:
+                  "@pierre/highlights is a dev-only oracle; never import it in src/ or web/.",
+              },
+            ],
+            patterns: [
+              { group: ["jest", "jest/*"], message: "Jest is forbidden. Use node:test." },
+              {
+                group: ["@pierre/highlights", "@pierre/highlights/*"],
+                message:
+                  "@pierre/highlights is a dev-only oracle; never import it in src/ or web/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["**/*.test.*", "**/*.spec.*", "**/test/**"],
       rules: {
         "max-lines-per-function": "off",

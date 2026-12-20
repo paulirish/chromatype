@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChromaType &mdash; Font-Level Syntax Highlighting</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%3E%3C/svg%3E" />
+  </head>
+  <body class="app-shell" data-ready="true">
+    <!-- Primary navigation header with apostrophe: don't break on quotes "here" -->
+    <header class="top-bar" role="banner">
+      <a class="brand" href="https://chromatype.example.com/">
+        <strong>ChromaType</strong>
+        <span class="badge">v1.0</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-list">
+          <li><a href="#playground" aria-current="page">Playground</a></li>
+          <li><a href="#languages">Languages</a></li>
+          <li><a href="#download" rel="noopener noreferrer">Download</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="playground" class="workspace">
+      <!-- Adversarial prose with apostrophes, quotes, and entities -->
+      <section class="intro-panel">
+        <h1>Syntax highlighting that doesn't need JavaScript</h1>
+        <p>
+          It's compiled straight into OpenType GSUB &amp; COLR/CPAL tables &#x2014; zero DOM spans!
+        </p>
+        <p>Use "font-palette: light" or 'font-feature-settings: "ss01" 1' in plain CSS.</p>
+        <p>
+          Entities: &lt;div&gt;, &quot;quoted&quot;, &apos;single&apos;, &#169; 2026 &nbsp; done.
+        </p>
+      </section>
+
+      <!-- Custom elements, hyphenated attributes, boolean attributes, multi-line tags -->
+      <code-preview
+        id="editor-stage"
+        class="stage-card"
+        data-language="typescript"
+        data-palette-mode="auto"
+        spellcheck="false"
+        tabindex="0"
+        autofocus
+      >
+        <slot name="toolbar"></slot>
+      </code-preview>
+
+      <!-- Form controls with single-quoted, double-quoted, and boolean attributes -->
+      <form class="config-form" action="/compile" method="post" novalidate>
+        <fieldset>
+          <legend>Font Options</legend>
+          <label for="family-input">Family Name</label>
+          <input
+            id="family-input"
+            name="family"
+            type="text"
+            value="JetBrains Mono Chroma"
+            placeholder='Enter font family (e.g. "Mono Chroma")'
+            required
+            autocomplete="off"
+          />
+          <label for="theme-select">Color Scheme</label>
+          <select id="theme-select" name="theme">
+            <option value="default" selected>GitHub (Default)</option>
+            <option value="owl">Night / Light Owl</option>
+            <option value="tokyo-night">Tokyo Night</option>
+            <option value="catppuccin">Catppuccin</option>
+          </select>
+          <label class="checkbox-row">
+            <input type="checkbox" name="lang" value="html" checked />
+            <span>HTML (ss02)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="lang" value="python" disabled />
+            <span>Python (coming soon)</span>
+          </label>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" class="btn-secondary" data-action="copy-css">Copy CSS</button>
+          <button type="submit" class="btn-primary">Download .woff2</button>
+        </div>
+      </form>
+
+      <!-- Data table and media elements -->
+      <table class="metrics-table">
+        <caption>
+          Compiler Output Summary
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Language</th>
+            <th scope="col">Feature</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>TypeScript</td>
+            <td><code>calt</code></td>
+            <td><mark>Active</mark></td>
+          </tr>
+          <tr>
+            <td>HTML &amp; XML</td>
+            <td><code>ss02</code></td>
+            <td><time datetime="2026-12-20">Ready</time></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <figure class="preview-figure">
+        <picture>
+          <source srcset="/img/hero-dark.webp" media="(prefers-color-scheme: dark)" />
+          <img
+            src="/img/hero-light.png"
+            alt="Rendered specimen screenshot"
+            width="640"
+            height="360"
+            loading="lazy"
+          />
+        </picture>
+        <figcaption>
+          Dark &amp; Light palettes switch automatically via <code>CPAL</code> v1.
+        </figcaption>
+      </figure>
+
+      <!-- Inline comment between tags -->
+      <div class="inline-test"><!-- start --><span data-ok="yes">Hello</span><!-- end --></div>
+
+      <details open>
+        <summary>How does it work?</summary>
+        <p>
+          HarfBuzz shapes contextual lookups on every line; it won't stall typing or reflow text.
+        </p>
+      </details>
+    </main>
+
+    <footer class="site-footer">
+      <small
+        >Built with open-source monospace fonts. <br />
+        No tracking, no cookies.</small
+      >
+    </footer>
+  </body>
+</html>
