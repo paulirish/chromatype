@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Lang } from "@pierre/highlights";
 import { listLanguages, patchFont } from "../src/index.ts";
+import type { LanguageGrammar } from "../src/index.ts";
 import { BUCKETS, FontShaper } from "../src/shaper.ts";
 import type { ColorBucket } from "../src/shaper.ts";
 import { classifyLine, tokenizeLine } from "../src/ts-oracle.ts";
@@ -689,8 +690,27 @@ async function runBenchmarkCli(): Promise<void> {
         : ["+calt"];
     } else {
       const baseBytes = new Uint8Array(readFileSync(DEFAULT_BASE_FONT));
+      const registered = listLanguages().find((l) => l.id === opts.lang);
+      let langArg: string | LanguageGrammar = opts.lang;
+      if (!registered) {
+        const mod: unknown = await import(`../src/grammar/languages/${opts.lang}.ts`);
+        const exportsList: unknown[] =
+          typeof mod === "object" && mod !== null ? Object.values(mod) : [];
+        const found = exportsList.find(
+          (v): v is LanguageGrammar =>
+            typeof v === "object" &&
+            v !== null &&
+            "id" in v &&
+            Reflect.get(v, "id") === opts.lang &&
+            typeof Reflect.get(v, "buildLookups") === "function",
+        );
+        if (!found) {
+          throw new Error(`Could not find LanguageGrammar "${opts.lang}"`);
+        }
+        langArg = found;
+      }
       const patched = await patchFont(baseBytes, {
-        languages: [opts.lang],
+        languages: [langArg],
         includeWoff2: false,
       });
       shaper = FontShaper.fromBytes(patched.ttf, `in-memory(${opts.lang})`);

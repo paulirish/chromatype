@@ -5,7 +5,7 @@ import {
   buildCpalV1,
 } from "./colr-cpal.ts";
 import { compileLanguagesToGsubSpec, createGlyphAtlas } from "./grammar/ir.ts";
-import type { LanguageFeatureBinding } from "./grammar/ir.ts";
+import type { LanguageFeatureBinding, LanguageGrammar } from "./grammar/ir.ts";
 import { getLanguage } from "./grammar/languages/index.ts";
 import {
   BUCKET_META,
@@ -58,8 +58,8 @@ export { verifyGvarSync, verifySfntChecksums } from "./sfnt.ts";
 export interface PatchFontOptions {
   /** Output font family name (defaults to `<OriginalFamily> TS`). */
   familyName?: string;
-  /** Ordered list of language IDs to pack (first binds to `calt`, subsequent to `ss01`..`ss20`). */
-  languages?: readonly string[];
+  /** Ordered list of language IDs or custom grammars to pack (first binds to `calt`, subsequent to `ss01`..`ss20`). */
+  languages?: readonly (string | LanguageGrammar)[];
   /** Built-in theme preset ID (`default`, `github-high-contrast`, `owl`). */
   theme?: string;
   /** Optional dark palette hex overrides. */
@@ -182,10 +182,17 @@ export async function patchFont(
   }
   const emptyContourGids = getEmptyContourGlyphIds(tables, candidateBaseGids);
 
-  const languageIds =
+  const languageInputs =
     options.languages && options.languages.length > 0 ? options.languages : ["typescript"];
-  const uniqueLangIds = [...new Set(languageIds)];
-  const languages = uniqueLangIds.map(getLanguage);
+  const seenLangIds = new Set<string>();
+  const languages: LanguageGrammar[] = [];
+  for (const item of languageInputs) {
+    const lang = typeof item === "string" ? getLanguage(item) : item;
+    if (!seenLangIds.has(lang.id)) {
+      seenLangIds.add(lang.id);
+      languages.push(lang);
+    }
+  }
 
   const extraTransientSuffixes = languages.flatMap((lang) => lang.extraTransientSuffixes ?? []);
   const extraSingleCharStates = languages.flatMap((lang) => lang.extraSingleCharStates ?? []);
