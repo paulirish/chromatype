@@ -465,8 +465,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         "Deferred .ttf download must contain freshly edited family name",
       );
 
-      // Verify Embed CSS drawer keeps primary calt enabled, is highlighted by ChromaType itself, escapes quotes, and handles empty fallback
-      await page.locator("#toggle-css-btn").click();
+      // Verify always-visible Usage CSS card keeps primary calt enabled, is highlighted by ChromaType itself, escapes quotes, and handles empty fallback
       assert.equal(await page.locator("#css-drawer").isVisible(), true);
       await page.waitForFunction(
         () => {

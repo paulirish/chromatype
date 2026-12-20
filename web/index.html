@@ -234,18 +234,6 @@
             </div>
 
             <div class="output-actions">
-              <button id="copy-css-btn" type="button" class="btn btn-secondary btn-sm">
-                Copy CSS
-              </button>
-              <button
-                id="toggle-css-btn"
-                type="button"
-                class="btn btn-ghost btn-sm"
-                aria-expanded="false"
-                aria-controls="css-drawer"
-              >
-                CSS ▾
-              </button>
               <div class="split-btn">
                 <button
                   id="download-woff2-btn"
@@ -283,10 +271,63 @@
               </div>
             </div>
           </div>
+        </div>
 
-          <div id="css-drawer" class="css-drawer" hidden>
-            <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
-          </div>
+        <!-- Always-visible Usage CSS + Compatibility Cards -->
+        <div class="stage-info-grid">
+          <section class="info-card" aria-labelledby="heading-css">
+            <div class="info-card-header">
+              <h2 id="heading-css" class="info-card-title">Use in CSS</h2>
+              <button id="copy-css-btn" type="button" class="btn btn-secondary btn-xs">Copy</button>
+            </div>
+            <div id="css-drawer" class="css-drawer">
+              <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
+            </div>
+          </section>
+
+          <section class="info-card" aria-labelledby="heading-compat">
+            <div class="info-card-header">
+              <h2 id="heading-compat" class="info-card-title">Where it works</h2>
+              <span class="compat-badge">Baseline Web</span>
+            </div>
+            <div class="compat-body">
+              <table class="compat-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">Chrome / Edge 101+</th>
+                    <td class="compat-yes">Full</td>
+                    <td class="compat-note">Dark/Light, live <code>&lt;textarea&gt;</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Firefox 107+</th>
+                    <td class="compat-yes">Full</td>
+                    <td class="compat-note">
+                      DOM <code>&lt;pre&gt;</code>/<code>&lt;textarea&gt;</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Safari 15.4+</th>
+                    <td class="compat-yes">Full</td>
+                    <td class="compat-note"><code>COLR</code> v0 + <code>font-palette</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Keynote / Office</th>
+                    <td class="compat-part">Partial</td>
+                    <td class="compat-note">Palette 0 (Dark) via <code>calt</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Terminals</th>
+                    <td class="compat-no">Spotty</td>
+                    <td class="compat-note">WezTerm / WinTerm only; mostly monochrome</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="compat-footnote">
+                Built for web pages (<code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>,
+                <code>&lt;textarea&gt;</code> with zero JS) — not terminal emulators.
+              </p>
+            </div>
+          </section>
         </div>
       </section>
     </main>

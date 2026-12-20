@@ -131,7 +131,6 @@ interface AppState {
   fontSize: number;
   activeSampleId: string;
   sampleDirty: boolean;
-  cssOpen: boolean;
   nextRequestId: number;
   latestBuildId: number;
   lastCompiledBuildId: number;
@@ -194,7 +193,6 @@ const dom = {
   familyNameInput: getEl("family-name-input", HTMLInputElement),
   sizeSummary: getEl("size-summary", HTMLSpanElement),
   copyCssBtn: getEl("copy-css-btn", HTMLButtonElement),
-  toggleCssBtn: getEl("toggle-css-btn", HTMLButtonElement),
   cssDrawer: getEl("css-drawer", HTMLDivElement),
   cssEmbedCode: getEl("css-embed-code", HTMLElement),
   downloadTtfBtn: getEl("download-ttf-btn", HTMLButtonElement),
@@ -226,7 +224,6 @@ const state: AppState = {
   fontSize: 13,
   activeSampleId: "ts-generics",
   sampleDirty: false,
-  cssOpen: false,
   nextRequestId: 1,
   latestBuildId: 0,
   lastCompiledBuildId: 0,
@@ -1336,16 +1333,9 @@ function wireEvents(): void {
     void copyTextToClipboard(css).then((ok) => {
       dom.copyCssBtn.textContent = ok ? "Copied ✓" : "Copy failed";
       window.setTimeout(() => {
-        dom.copyCssBtn.textContent = "Copy CSS";
+        dom.copyCssBtn.textContent = "Copy";
       }, 1500);
     });
-  });
-
-  dom.toggleCssBtn.addEventListener("click", () => {
-    state.cssOpen = !state.cssOpen;
-    dom.cssDrawer.hidden = !state.cssOpen;
-    dom.toggleCssBtn.setAttribute("aria-expanded", String(state.cssOpen));
-    dom.toggleCssBtn.textContent = state.cssOpen ? "CSS ▴" : "CSS ▾";
   });
 
   // Split Download Button + Popover Menu (COV-R2: flush debounce & defer downloads while compile active)

@@ -940,12 +940,124 @@
     flex-wrap: wrap;
   }
 
-  /* Collapsible CSS Drawer — highlighted live by ChromaType itself! */
-  .css-drawer {
+  /* Always-visible Usage CSS + Compatibility Cards below stage */
+  .stage-info-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 1rem;
+    margin-block-start: 1rem;
+    align-items: start;
+  }
+
+  @media (max-width: 1119px) {
+    .stage-info-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .info-card {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+
+  .info-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    border-block-end: 1px solid var(--border-hairline);
+  }
+
+  .info-card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+
+  .compat-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .compat-body {
+    padding: 0.5rem 0.75rem 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .compat-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .compat-table tr + tr {
     border-block-start: 1px solid var(--border-hairline);
+  }
+
+  .compat-table th,
+  .compat-table td {
+    padding: 0.35rem 0.25rem;
+    text-align: start;
+    vertical-align: baseline;
+  }
+
+  .compat-table th {
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .compat-yes {
+    color: #1a7f37;
+    font-weight: 600;
+    white-space: nowrap;
+    padding-inline: 0.5rem;
+  }
+
+  :root[data-theme="dark"] .compat-yes {
+    color: #3fb950;
+  }
+
+  .compat-part {
+    color: #9a6700;
+    font-weight: 600;
+    white-space: nowrap;
+    padding-inline: 0.5rem;
+  }
+
+  :root[data-theme="dark"] .compat-part {
+    color: #d29922;
+  }
+
+  .compat-no {
+    color: var(--ink-muted);
+    font-weight: 500;
+    white-space: nowrap;
+    padding-inline: 0.5rem;
+  }
+
+  .compat-note {
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+  }
+
+  .compat-footnote {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+
+  /* CSS Code Panel — highlighted live by ChromaType itself! */
+  .css-drawer {
     background: var(--pane-bg-light);
     color: var(--pane-fg-light);
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 0.9rem;
     forced-color-adjust: none;
   }
 
@@ -959,8 +1071,8 @@
     font-family: var(--css-preview-font-family, var(--font-mono));
     font-feature-settings: var(--css-preview-features, "calt" 1);
     font-palette: light;
-    font-size: 12.5px;
-    line-height: 1.55;
+    font-size: 12px;
+    line-height: 1.5;
     color: inherit;
     white-space: pre;
     forced-color-adjust: none;
