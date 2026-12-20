@@ -19,6 +19,11 @@ export type WorkerRequest =
       type: "export-woff2";
       id: number;
       ttf: ArrayBuffer;
+    }
+  | {
+      type: "compile-ui-css";
+      id: number;
+      theme: string;
     };
 
 export type WorkerResponse =
@@ -35,6 +40,11 @@ export type WorkerResponse =
       id: number;
       woff2: ArrayBuffer;
       compressMs: number;
+    }
+  | {
+      type: "ui-css-ready";
+      id: number;
+      ttf: ArrayBuffer;
     }
   | {
       type: "error";
@@ -124,6 +134,23 @@ async function handleExportWoff2(
   );
 }
 
+async function handleCompileUiCss(
+  msg: Extract<WorkerRequest, { type: "compile-ui-css" }>,
+): Promise<void> {
+  if (!cachedTtf) {
+    return;
+  }
+  const result = await patchFont(cachedTtf, {
+    familyName: "ChromaType UI CSS",
+    languages: ["css"],
+    theme: msg.theme,
+    includeWoff2: false,
+    allowProportional: true,
+  });
+  const ttfCopy = result.ttf.slice().buffer;
+  postReply({ type: "ui-css-ready", id: msg.id, ttf: ttfCopy }, [ttfCopy]);
+}
+
 globalThis.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
   const run = async (): Promise<void> => {
@@ -137,6 +164,9 @@ globalThis.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
           break;
         case "export-woff2":
           await handleExportWoff2(msg);
+          break;
+        case "compile-ui-css":
+          await handleCompileUiCss(msg);
           break;
         default: {
           const _exhaustive: never = msg;

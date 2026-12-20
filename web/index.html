@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -150,11 +150,12 @@
               <span
                 id="compile-indicator"
                 class="compile-indicator"
+                data-state="compiling"
                 role="status"
                 aria-live="polite"
-                hidden
               >
-                Compiling…
+                <span class="compile-dot" aria-hidden="true"></span>
+                <span id="compile-indicator-text">Building font…</span>
               </span>
 
               <div class="segmented" role="group" aria-label="Preview polarity">
@@ -168,7 +169,7 @@
                   type="button"
                   class="seg-btn seg-btn-split"
                   data-view="split"
-                  aria-pressed="false"
+                  aria-pressed="true"
                 >
                   Split
                 </button>
@@ -196,7 +197,7 @@
             </div>
           </div>
 
-          <div id="specimen-grid" class="specimen-grid" data-view="dark">
+          <div id="specimen-grid" class="specimen-grid" data-view="split">
             <div class="specimen-pane specimen-pane-dark">
               <div class="pane-label">Dark</div>
               <textarea

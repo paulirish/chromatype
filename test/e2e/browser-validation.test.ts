@@ -399,14 +399,23 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       );
       assert.ok(buildMs < 500, `Demo compile took ${buildMs}ms (expected < 500ms)`);
 
-      // Verify clean UI invariants: zero "Monospace ✓" fluff, zero hex color inputs, attribution present
+      // Verify clean UI invariants: Light + Split defaults, compile timing pill, zero trace.cafe / hex inputs
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+      assert.equal(await page.locator("#specimen-grid").getAttribute("data-view"), "split");
+      const compileText = (await page.locator("#compile-indicator").textContent()) ?? "";
+      assert.match(compileText, /Built in \d+ ms/);
+      const sampleLabels = await page.locator("#sample-select option").allTextContents();
+      assert.equal(
+        sampleLabels.some((s) => /trace\.cafe/i.test(s)),
+        false,
+        "trace.cafe sample should be removed",
+      );
       const bodyText = (await page.locator("body").textContent()) ?? "";
       assert.ok(!bodyText.includes("Monospace ✓"), "Monospace ✓ badge should be removed");
       assert.equal(await page.locator('input[type="color"]').count(), 0);
       assert.ok(bodyText.includes("Heikki Lotvonen"), "Footer should credit Heikki Lotvonen");
 
       // Verify synced live <textarea> editing across Split view
-      await page.locator('[data-view="split"]').click();
       await page.locator("#editor-dark").fill("const liveTest = 123; // synced");
       const lightVal = await page.locator("#editor-light").inputValue();
       assert.equal(lightVal, "const liveTest = 123; // synced");
@@ -455,9 +464,17 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         "Deferred .ttf download must contain freshly edited family name",
       );
 
-      // Verify Embed CSS drawer keeps primary calt enabled, escapes quotes, and handles empty fallback
+      // Verify Embed CSS drawer keeps primary calt enabled, is highlighted by ChromaType itself, escapes quotes, and handles empty fallback
       await page.locator("#toggle-css-btn").click();
       assert.equal(await page.locator("#css-drawer").isVisible(), true);
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector("#css-embed-code");
+          return el !== null && /ChromaType/.test(getComputedStyle(el).fontFamily);
+        },
+        undefined,
+        { timeout: 5_000 },
+      );
       const embedCssJson = (await page.locator("#css-embed-code").textContent()) ?? "";
       assert.match(
         embedCssJson,

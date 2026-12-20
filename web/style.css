@@ -643,13 +643,67 @@
   }
 
   .compile-indicator {
-    font-size: 12px;
-    color: var(--ink-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-canvas);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-secondary);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition:
+      border-color 220ms ease,
+      background-color 220ms ease,
+      color 220ms ease;
+  }
+
+  .compile-dot {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: #2da44e;
+    flex-shrink: 0;
+  }
+
+  .compile-indicator[data-state="compiling"] {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .compile-indicator[data-state="compiling"] .compile-dot {
+    background: var(--accent);
+    animation: compile-pulse 700ms ease-in-out infinite;
+  }
+
+  .compile-indicator[data-flash="true"] {
+    border-color: var(--accent-border);
+    background: var(--accent-tint);
+    color: var(--ink-primary);
   }
 
   .compile-indicator[data-state="error"] {
+    border-color: var(--status-danger-border);
     color: var(--status-danger-fg);
+  }
+
+  .compile-indicator[data-state="error"] .compile-dot {
+    background: var(--status-danger-fg);
+  }
+
+  @keyframes compile-pulse {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.15);
+    }
   }
 
   .segmented {
@@ -921,19 +975,39 @@
     flex-wrap: wrap;
   }
 
-  /* Collapsible CSS Drawer */
+  /* Collapsible CSS Drawer — highlighted live by ChromaType itself! */
   .css-drawer {
     border-block-start: 1px solid var(--border-hairline);
-    background: var(--bg-canvas);
+    background: var(--pane-bg-light);
+    color: var(--pane-fg-light);
     padding: 0.75rem 1rem;
+    forced-color-adjust: none;
+  }
+
+  :root[data-theme="dark"] .css-drawer {
+    background: var(--pane-bg-dark);
+    color: var(--pane-fg-dark);
   }
 
   .css-embed-pre {
     overflow-x: auto;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--ink-primary);
+    font-family: var(--css-preview-font-family, var(--font-mono));
+    font-feature-settings: var(--css-preview-features, "calt" 1);
+    font-palette: light;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: inherit;
+    white-space: pre;
+    forced-color-adjust: none;
+  }
+
+  .css-embed-pre code {
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  :root[data-theme="dark"] .css-embed-pre {
+    font-palette: dark;
   }
 
   /* Buttons */

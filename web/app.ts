@@ -25,7 +25,8 @@ interface CodeSample {
 const FALLBACK_FAMILY_NAME = "ChromaType Font";
 const MIN_FONT_SIZE = 11;
 const MAX_FONT_SIZE = 22;
-const COMPILE_INDICATOR_DELAY_MS = 120;
+const COMPILE_FLASH_MS = 550;
+const IDLE_WOFF2_DELAY_MS = 280;
 const FAMILY_DEBOUNCE_MS = 120;
 
 const SWATCH_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn", "type", "num", "cmt"];
@@ -77,54 +78,31 @@ const FONT_PRESETS: readonly FontPreset[] = [
 
 const SAMPLES: readonly CodeSample[] = [
   {
-    id: "trace-cafe",
-    label: "trace.cafe (JS)",
-    languageId: "typescript",
-    code: [
-      "// 1. Open trace.cafe (popup or hidden <iframe>)",
-      "const origin = 'https://trace.cafe';",
-      "const win = window.open(origin);",
-      "",
-      "// 2. Wait for CAFEOPEN (or send 'PING' -> 'PONG'), then send a trace.",
-      "// Accepts a File/Blob (raw or .gz), ArrayBuffer, Uint8Array, JSON string, or object.",
-      "// ('VIEW' is also accepted instead of 'TRACE'.)",
-      "window.addEventListener('message', (e) => {",
-      "  if (e.origin !== origin) return;",
-      "  const msg = e.data?.msg ?? e.data;",
-      "  if (msg === 'CAFEOPEN') {",
-      "    win.postMessage({msg: 'TRACE', data: traceFile}, origin);",
-      "  } else if (msg === 'UPLOADCOMPLETE') {",
-      "    console.log('Trace opened in DevTools');",
-      "  }",
-      "});",
-    ].join("\n"),
-  },
-  {
     id: "ts-generics",
-    label: "TypeScript Generics",
+    label: "TypeScript",
     languageId: "typescript",
     code: [
       'import type { Readable } from "node:stream";',
-      '/* Single-line block comment with "string" and 42 */',
+      '/* Inline comment with "str" and 42 */',
       '@Injectable("http-client")',
-      "export class ApiClient<T extends Record<string, unknown>> {",
-      '  private readonly baseUrl: string = "https://api.example.com/v2";',
+      "export class ApiClient<T extends object> {",
+      '  private readonly base = "https://api.example.com";',
       "  public static retries: number = 3;",
-      "  async fetchUser(id: number, flags = 0x1F): Promise<UserResult<T>> {",
-      "    const limit = 1_000, ratio = 3.14, big = 10n, active = true;",
-      "    const url = `${this.baseUrl}/users/${id}?mode=fast`;",
-      "    if (id <= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');",
-      "    const res = await fetch(url, { method: 'GET' });",
-      "    const data = (await res.json()) as UserResult<T>;",
-      "    type Prop<U, K extends keyof U> = (x: U[K]) => Promise<boolean | never>;",
-      "    return data ?? null;",
+      "  async fetchUser(id: number, flags = 0x1F) {",
+      "    const max = 1_000, ratio = 3.14, ok = true;",
+      "    const url = `${this.base}/users/${id}`;",
+      "    if (id <= 0 || Number.isNaN(flags)) {",
+      "      throw new RangeError('Bad id');",
+      "    }",
+      "    const res = await fetch(url);",
+      "    return (await res.json()) as Promise<T>;",
       "  }",
       "}",
     ].join("\n"),
   },
   ...LANGUAGES.filter((lang) => lang.id !== "typescript").map((lang) => ({
     id: `${lang.id}-sample`,
-    label: `${lang.name} Sample`,
+    label: lang.name,
     languageId: lang.id,
     code: lang.sampleCode,
   })),
@@ -159,6 +137,9 @@ interface AppState {
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
+  uiCssFontFace: FontFace | null;
+  uiCssRequestId: number;
+  uiCssFontKey: string | null;
   fontSwapCounter: number;
 }
 
@@ -192,6 +173,7 @@ const dom = {
   sampleSelect: getEl("sample-select", HTMLSelectElement),
   resetSampleBtn: getEl("reset-sample-btn", HTMLButtonElement),
   compileIndicator: getEl("compile-indicator", HTMLSpanElement),
+  compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
   sizeDecBtn: getEl("size-dec-btn", HTMLButtonElement),
   sizeIncBtn: getEl("size-inc-btn", HTMLButtonElement),
   sizeReadout: getEl("size-readout", HTMLSpanElement),
@@ -215,10 +197,6 @@ function shortLangLabel(langId: string): string {
   return lang ? lang.shortName : langId;
 }
 
-const initialPolarity: Polarity = window.matchMedia("(prefers-color-scheme: dark)").matches
-  ? "dark"
-  : "light";
-
 const state: AppState = {
   activePresetId: FONT_PRESETS[0]?.id ?? "jetbrains-mono",
   activeFileName: FONT_PRESETS[0]?.fileName ?? "JetBrainsMono-Regular.ttf",
@@ -230,10 +208,10 @@ const state: AppState = {
   languages: ["typescript"],
   activePreviewLang: "typescript",
   themeId: "default",
-  viewMode: initialPolarity,
-  appPolarity: initialPolarity,
+  viewMode: "split",
+  appPolarity: "light",
   fontSize: 13,
-  activeSampleId: "trace-cafe",
+  activeSampleId: "ts-generics",
   sampleDirty: false,
   cssOpen: false,
   nextRequestId: 1,
@@ -248,6 +226,9 @@ const state: AppState = {
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
+  uiCssFontFace: null,
+  uiCssRequestId: 0,
+  uiCssFontKey: null,
   fontSwapCounter: 0,
 };
 
@@ -255,7 +236,8 @@ const presetFontCache = new Map<string, ArrayBuffer>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
 let compileDebounceTimer: number | null = null;
-let indicatorDelayTimer: number | null = null;
+let compileFlashTimer: number | null = null;
+let idleWoff2Timer: number | null = null;
 let dragDepth = 0;
 
 function formatKb(bytes: number): string {
@@ -289,29 +271,44 @@ function clearCompileDebounce(): void {
   }
 }
 
-function clearIndicatorTimer(): void {
-  if (indicatorDelayTimer !== null) {
-    window.clearTimeout(indicatorDelayTimer);
-    indicatorDelayTimer = null;
+function clearIdleWoff2Timer(): void {
+  if (idleWoff2Timer !== null) {
+    window.clearTimeout(idleWoff2Timer);
+    idleWoff2Timer = null;
   }
 }
 
-function scheduleCompilingIndicator(): void {
-  clearIndicatorTimer();
-  indicatorDelayTimer = window.setTimeout(() => {
-    indicatorDelayTimer = null;
-    if (state.activeCompileId !== null) {
-      dom.compileIndicator.textContent = "Compiling…";
-      dom.compileIndicator.dataset.state = "compiling";
-      dom.compileIndicator.hidden = false;
-    }
-  }, COMPILE_INDICATOR_DELAY_MS);
+function clearCompileFlashTimer(): void {
+  if (compileFlashTimer !== null) {
+    window.clearTimeout(compileFlashTimer);
+    compileFlashTimer = null;
+  }
 }
 
-function hideCompileIndicator(): void {
-  clearIndicatorTimer();
-  dom.compileIndicator.hidden = true;
-  dom.compileIndicator.dataset.state = "idle";
+function showCompilingIndicator(): void {
+  clearCompileFlashTimer();
+  dom.compileIndicator.dataset.state = "compiling";
+  dom.compileIndicator.dataset.flash = "false";
+  dom.compileIndicatorText.textContent = "Rebuilding font…";
+}
+
+function showCompiledIndicator(elapsedMs: number): void {
+  clearCompileFlashTimer();
+  const rounded = Math.max(1, Math.round(elapsedMs));
+  dom.compileIndicator.dataset.state = "ready";
+  dom.compileIndicatorText.textContent = `Built in ${String(rounded)} ms`;
+  dom.compileIndicator.dataset.flash = "true";
+  compileFlashTimer = window.setTimeout(() => {
+    compileFlashTimer = null;
+    dom.compileIndicator.dataset.flash = "false";
+  }, COMPILE_FLASH_MS);
+}
+
+function showCompileErrorIndicator(): void {
+  clearCompileFlashTimer();
+  dom.compileIndicator.dataset.state = "error";
+  dom.compileIndicator.dataset.flash = "false";
+  dom.compileIndicatorText.textContent = "Build error";
 }
 
 function hideDropzoneAlerts(): void {
@@ -650,6 +647,71 @@ function renderEmbedCss(): void {
   }
 
   dom.cssEmbedCode.textContent = lines.join("\n");
+  syncCssDrawerHighlighting();
+}
+
+function syncCssDrawerHighlighting(): void {
+  const cssIdx = state.languages.indexOf("css");
+  if (cssIdx !== -1) {
+    const tag = featureTagForLanguageIndex(cssIdx);
+    const features = cssIdx === 0 ? '"calt" 1' : `"calt" 0, "${tag}" 1`;
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      "var(--preview-font-family)",
+    );
+    document.documentElement.style.setProperty("--css-preview-features", features);
+    return;
+  }
+
+  // CSS isn't packed in the user's current font — compile a tiny CSS-only FontFace for the drawer
+  const wantKey = `${state.activePresetId ?? state.activeFileName}:${state.themeId}`;
+  if (state.uiCssFontFace && state.uiCssFontKey === wantKey) {
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      `"${state.uiCssFontFace.family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
+    );
+    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
+    return;
+  }
+
+  if (state.lastTtf === null) {
+    return;
+  }
+
+  const id = state.nextRequestId;
+  state.nextRequestId += 1;
+  state.uiCssRequestId = id;
+  state.uiCssFontKey = wantKey;
+  const req: WorkerRequest = { type: "compile-ui-css", id, theme: state.themeId };
+  worker.postMessage(req);
+}
+
+async function applyUiCssFont(
+  msg: Extract<WorkerResponse, { type: "ui-css-ready" }>,
+): Promise<void> {
+  if (msg.id !== state.uiCssRequestId) {
+    return;
+  }
+  state.fontSwapCounter += 1;
+  const family = `ChromaTypeUiCss_${String(state.fontSwapCounter)}`;
+  const face = new FontFace(family, new Uint8Array(msg.ttf));
+  await face.load();
+  if (msg.id !== state.uiCssRequestId) {
+    return;
+  }
+  document.fonts.add(face);
+  const prev = state.uiCssFontFace;
+  state.uiCssFontFace = face;
+  if (prev) {
+    document.fonts.delete(prev);
+  }
+  if (!state.languages.includes("css")) {
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      `"${family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
+    );
+    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
+  }
 }
 
 function buildPatchOptions(): PatchFontOptions {
@@ -664,6 +726,7 @@ function buildPatchOptions(): PatchFontOptions {
 
 function triggerCompile(): void {
   clearCompileDebounce();
+  clearIdleWoff2Timer();
   const id = state.nextRequestId;
   state.nextRequestId += 1;
   state.latestBuildId = id;
@@ -671,7 +734,7 @@ function triggerCompile(): void {
   state.lastWoff2 = null;
   state.pendingWoff2BuildId = null;
   dom.studioStage.dataset.buildState = "compiling";
-  scheduleCompilingIndicator();
+  showCompilingIndicator();
   renderEmbedCss();
 
   const req: WorkerRequest = {
@@ -701,6 +764,7 @@ function loadFontBuffer(
 ): void {
   // COV-R3: Cancel any stale debounced compile before loading a new font source
   clearCompileDebounce();
+  clearIdleWoff2Timer();
 
   const id = state.nextRequestId;
   state.nextRequestId += 1;
@@ -716,7 +780,7 @@ function loadFontBuffer(
   }
 
   dom.studioStage.dataset.buildState = "compiling";
-  scheduleCompilingIndicator();
+  showCompilingIndicator();
 
   const transferBytes = bytes.slice(0);
   const req: WorkerRequest = {
@@ -827,35 +891,70 @@ function triggerFileDownload(bytes: Uint8Array, fileName: string, mime: string):
   }, 5_000);
 }
 
-function requestWoff2Export(): void {
+interface Woff2ExportMeta {
+  buildId: number;
+  triggerDownload: boolean;
+}
+
+const woff2ExportMeta = new Map<number, Woff2ExportMeta>();
+
+function requestWoff2Export(triggerDownload = true): void {
   if (!state.lastTtf) {
     return;
   }
+  clearIdleWoff2Timer();
   if (state.lastWoff2) {
-    triggerFileDownload(
-      state.lastWoff2,
-      `${slugifyFileName(resolvedFamilyName())}.woff2`,
-      "font/woff2",
-    );
+    if (triggerDownload) {
+      triggerFileDownload(
+        state.lastWoff2,
+        `${slugifyFileName(resolvedFamilyName())}.woff2`,
+        "font/woff2",
+      );
+    }
     return;
   }
   if (state.pendingWoff2BuildId !== null) {
+    if (triggerDownload) {
+      for (const meta of woff2ExportMeta.values()) {
+        if (meta.buildId === state.pendingWoff2BuildId) {
+          meta.triggerDownload = true;
+        }
+      }
+      dom.downloadWoff2Btn.disabled = true;
+      dom.downloadWoff2Btn.textContent = "Compressing…";
+    }
     return;
   }
 
   state.pendingWoff2BuildId = state.lastCompiledBuildId;
-  dom.downloadWoff2Btn.disabled = true;
-  dom.downloadWoff2Btn.textContent = "Compressing…";
+  if (triggerDownload) {
+    dom.downloadWoff2Btn.disabled = true;
+    dom.downloadWoff2Btn.textContent = "Compressing…";
+  }
 
   const id = state.nextRequestId;
   state.nextRequestId += 1;
-  woff2ExportToBuildId.set(id, state.lastCompiledBuildId);
+  woff2ExportMeta.set(id, { buildId: state.lastCompiledBuildId, triggerDownload });
   const ttfCopy = state.lastTtf.slice().buffer;
   const req: WorkerRequest = { type: "export-woff2", id, ttf: ttfCopy };
   worker.postMessage(req, [ttfCopy]);
 }
 
-const woff2ExportToBuildId = new Map<number, number>();
+function scheduleBackgroundWoff2(): void {
+  clearIdleWoff2Timer();
+  const targetBuildId = state.lastCompiledBuildId;
+  idleWoff2Timer = window.setTimeout(() => {
+    idleWoff2Timer = null;
+    if (
+      state.lastCompiledBuildId === targetBuildId &&
+      !isCompilePending() &&
+      state.lastWoff2 === null &&
+      state.pendingWoff2BuildId === null
+    ) {
+      requestWoff2Export(false);
+    }
+  }, IDLE_WOFF2_DELAY_MS);
+}
 
 async function applyCompiledResult(
   msg: Extract<WorkerResponse, { type: "compiled" }>,
@@ -910,7 +1009,7 @@ async function applyCompiledResult(
   state.lastCompiledBuildId = msg.id;
   state.activeCompileId = null;
 
-  hideCompileIndicator();
+  showCompiledIndicator(msg.stats.elapsedMs);
   dom.studioStage.dataset.buildState = "ready";
   dom.studioStage.dataset.buildMs = String(Math.round(msg.stats.elapsedMs));
   dom.downloadTtfBtn.disabled = false;
@@ -928,7 +1027,9 @@ async function applyCompiledResult(
 
   if (state.pendingWoff2AfterCompile) {
     state.pendingWoff2AfterCompile = false;
-    requestWoff2Export();
+    requestWoff2Export(true);
+  } else {
+    scheduleBackgroundWoff2();
   }
 }
 
@@ -938,31 +1039,43 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
     void applyCompiledResult(msg).catch((err: unknown) => {
       const text = err instanceof Error ? err.message : String(err);
       showDropzoneError(`Failed to load compiled font: ${text}`);
+      showCompileErrorIndicator();
       dom.studioStage.dataset.buildState = "error";
     });
     return;
   }
 
+  if (msg.type === "ui-css-ready") {
+    void applyUiCssFont(msg).catch(() => {
+      // Non-fatal: CSS drawer keeps monospace fallback
+    });
+    return;
+  }
+
   if (msg.type === "woff2-ready") {
-    const originBuildId = woff2ExportToBuildId.get(msg.id);
-    woff2ExportToBuildId.delete(msg.id);
+    const meta = woff2ExportMeta.get(msg.id);
+    woff2ExportMeta.delete(msg.id);
     state.pendingWoff2BuildId = null;
     dom.downloadWoff2Btn.disabled = false;
     dom.downloadWoff2Btn.textContent = "Download .woff2";
 
     const woff2Bytes = new Uint8Array(msg.woff2);
-    if (originBuildId === state.lastCompiledBuildId && !isCompilePending()) {
+    if (meta && meta.buildId === state.lastCompiledBuildId && !isCompilePending()) {
       state.lastWoff2 = woff2Bytes;
       renderSizeSummary();
-      triggerFileDownload(
-        woff2Bytes,
-        `${slugifyFileName(resolvedFamilyName())}.woff2`,
-        "font/woff2",
-      );
-    } else if (state.lastTtf && !isCompilePending()) {
-      requestWoff2Export();
-    } else {
-      state.pendingWoff2AfterCompile = true;
+      if (meta.triggerDownload) {
+        triggerFileDownload(
+          woff2Bytes,
+          `${slugifyFileName(resolvedFamilyName())}.woff2`,
+          "font/woff2",
+        );
+      }
+    } else if (meta?.triggerDownload) {
+      if (state.lastTtf && !isCompilePending()) {
+        requestWoff2Export(true);
+      } else {
+        state.pendingWoff2AfterCompile = true;
+      }
     }
     return;
   }
@@ -970,13 +1083,16 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
   if (msg.type === "error") {
     const loadMeta = pendingLoadMeta.get(msg.id);
     pendingLoadMeta.delete(msg.id);
-    const wasWoff2Export = woff2ExportToBuildId.delete(msg.id);
+    const woff2Meta = woff2ExportMeta.get(msg.id);
+    woff2ExportMeta.delete(msg.id);
 
-    if (wasWoff2Export) {
+    if (woff2Meta) {
       state.pendingWoff2BuildId = null;
       dom.downloadWoff2Btn.disabled = false;
       dom.downloadWoff2Btn.textContent = "Download .woff2";
-      showDropzoneError(`WOFF2 compression failed: ${msg.message}`);
+      if (woff2Meta.triggerDownload) {
+        showDropzoneError(`WOFF2 compression failed: ${msg.message}`);
+      }
       return;
     }
 
@@ -988,7 +1104,11 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
       dom.downloadWoff2Btn.textContent = "Download .woff2";
       dom.downloadTtfBtn.disabled = state.lastTtf === null;
       dom.downloadWoff2Btn.disabled = state.lastTtf === null;
-      hideCompileIndicator();
+      if (state.lastStats) {
+        showCompiledIndicator(state.lastStats.elapsedMs);
+      } else {
+        showCompileErrorIndicator();
+      }
       dom.studioStage.dataset.buildState = state.lastTtf ? "ready" : "error";
     }
 
@@ -1109,7 +1229,7 @@ function wireEvents(): void {
   dom.sizeDecBtn.addEventListener("click", () => applyFontSize(state.fontSize - 1));
   dom.sizeIncBtn.addEventListener("click", () => applyFontSize(state.fontSize + 1));
 
-  // Sample picker + synced dark/light editors
+  // Sample picker + synced dark/light editors (input + scroll)
   dom.sampleSelect.addEventListener("change", () => {
     const sample = SAMPLES.find((s) => s.id === dom.sampleSelect.value);
     if (!sample) {
@@ -1119,6 +1239,8 @@ function wireEvents(): void {
     if (state.languages.includes(sample.languageId)) {
       state.activePreviewLang = sample.languageId;
       renderStageLanguageTabs();
+    } else {
+      toggleLanguage(sample.languageId, true);
     }
   });
 
@@ -1133,8 +1255,21 @@ function wireEvents(): void {
     dom.editableHint.dataset.faded = "true";
   };
 
+  let syncingScroll = false;
+  const onEditorScroll = (source: HTMLTextAreaElement, peer: HTMLTextAreaElement): void => {
+    if (syncingScroll) {
+      return;
+    }
+    syncingScroll = true;
+    peer.scrollTop = source.scrollTop;
+    peer.scrollLeft = source.scrollLeft;
+    syncingScroll = false;
+  };
+
   dom.editorDark.addEventListener("input", () => onEditorInput(dom.editorDark, dom.editorLight));
   dom.editorLight.addEventListener("input", () => onEditorInput(dom.editorLight, dom.editorDark));
+  dom.editorDark.addEventListener("scroll", () => onEditorScroll(dom.editorDark, dom.editorLight));
+  dom.editorLight.addEventListener("scroll", () => onEditorScroll(dom.editorLight, dom.editorDark));
 
   // Inline output family name
   dom.familyNameInput.addEventListener("input", () => {
@@ -1144,11 +1279,31 @@ function wireEvents(): void {
     scheduleDebouncedCompile(FAMILY_DEBOUNCE_MS);
   });
 
-  // Copy CSS + collapsible CSS drawer
+  // Copy CSS (with plain-HTTP fallback when navigator.clipboard is unavailable) + collapsible drawer
+  const copyTextToClipboard = async (text: string): Promise<boolean> => {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to execCommand fallback
+      }
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  };
+
   dom.copyCssBtn.addEventListener("click", () => {
     const css = dom.cssEmbedCode.textContent ?? "";
-    void navigator.clipboard.writeText(css).then(() => {
-      dom.copyCssBtn.textContent = "Copied ✓";
+    void copyTextToClipboard(css).then((ok) => {
+      dom.copyCssBtn.textContent = ok ? "Copied ✓" : "Copy failed";
       window.setTimeout(() => {
         dom.copyCssBtn.textContent = "Copy CSS";
       }, 1500);
