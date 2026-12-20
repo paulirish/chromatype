@@ -1,9 +1,9 @@
-import { BinaryWriter } from './sfnt.ts';
+import { BinaryWriter } from "./sfnt.ts";
 
 export type GlyphSet = readonly number[];
 
 export interface SingleSubstLookupSpec {
-  readonly kind: 'single';
+  readonly kind: "single";
   readonly name: string;
   readonly pairs: readonly (readonly [number, number])[];
 }
@@ -25,7 +25,7 @@ export interface ChainRuleSpec {
 }
 
 export interface ChainContextLookupSpec {
-  readonly kind: 'chain';
+  readonly kind: "chain";
   readonly name: string;
   readonly rules: readonly ChainRuleSpec[];
 }
@@ -44,7 +44,7 @@ export interface GsubSpec {
 
 function sortUniqueGids(gids: readonly number[]): number[] {
   if (gids.length === 0) {
-    throw new Error('OpenType Coverage table cannot be empty');
+    throw new Error("OpenType Coverage table cannot be empty");
   }
   const sorted = [...gids].toSorted((a, b) => a - b);
   const unique: number[] = [];
@@ -105,7 +105,7 @@ export function encodeCoverage(gids: readonly number[]): Uint8Array {
 
 function encodeSingleSubst(pairs: readonly (readonly [number, number])[]): Uint8Array {
   if (pairs.length === 0) {
-    throw new Error('SingleSubst lookup cannot have zero pairs');
+    throw new Error("SingleSubst lookup cannot have zero pairs");
   }
   const byFrom = new Map<number, number>();
   for (const [fromGid, toGid] of pairs) {
@@ -166,7 +166,7 @@ function encodeChainContextFormat3(
   const actions = rule.actions;
 
   if (input.length === 0) {
-    throw new Error('ChainContextSubst rule must have at least one input glyph set');
+    throw new Error("ChainContextSubst rule must have at least one input glyph set");
   }
 
   const headerSize =
@@ -187,7 +187,7 @@ function encodeChainContextFormat3(
 
   const internCoverage = (gids: GlyphSet): number => {
     const blob = encodeCoverage(gids);
-    const key = blob.join(',');
+    const key = blob.join(",");
     const existing = covBlobOffsets.get(key);
     if (existing !== undefined) {
       return existing;
@@ -239,7 +239,7 @@ function encodeChainContextFormat3(
 }
 
 function encodeScriptList(featureCount: number): Uint8Array {
-  const scriptTags = ['DFLT', 'latn'];
+  const scriptTags = ["DFLT", "latn"];
   // ScriptList: scriptCount (2) + ScriptRecord[2] (12) = 14 bytes
   // Single shared Script table (DefaultLangSys): 4 + LangSys table (6 + 2 * featureCount)
   const langSysSize = 6 + featureCount * 2;
@@ -390,7 +390,7 @@ export function compileGsub(spec: GsubSpec): Uint8Array {
   }
 
   const compiledLookups: CompiledLookup[] = spec.lookups.map((lookup) => {
-    if (lookup.kind === 'single') {
+    if (lookup.kind === "single") {
       return {
         extensionLookupType: 1,
         subtables: [encodeSingleSubst(lookup.pairs)],
