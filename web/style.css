@@ -885,14 +885,17 @@
   .output-meta {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    flex-wrap: wrap;
+    gap: 0.45rem;
     min-inline-size: 0;
-    flex: 1 1 14rem;
+    flex: 1 1 18rem;
   }
 
   .family-inline-input {
-    inline-size: 14rem;
-    max-inline-size: 100%;
+    field-sizing: content;
+    inline-size: auto;
+    min-inline-size: 9rem;
+    max-inline-size: 16rem;
     padding: 0.25rem 0.45rem;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
@@ -920,8 +923,14 @@
     font-family: var(--font-mono);
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
-    color: var(--ink-muted);
+    color: var(--ink-secondary);
     white-space: nowrap;
+  }
+
+  .output-meta .compile-indicator::before {
+    content: "·";
+    margin-inline-end: 0.45rem;
+    color: var(--border-strong);
   }
 
   .output-actions {

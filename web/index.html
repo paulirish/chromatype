@@ -147,16 +147,6 @@
             </div>
 
             <div class="toolbar-right">
-              <span
-                id="compile-indicator"
-                class="compile-indicator"
-                data-state="compiling"
-                role="status"
-                aria-live="polite"
-              >
-                <span id="compile-indicator-text">Building…</span>
-              </span>
-
               <label class="sr-only" for="view-select">Preview mode</label>
               <select id="view-select" class="select-compact" aria-label="Preview mode">
                 <option value="split" selected>Split</option>
@@ -232,6 +222,15 @@
                 title="Click to rename output font family"
               />
               <span id="size-summary" class="size-summary"></span>
+              <span
+                id="compile-indicator"
+                class="compile-indicator"
+                data-state="compiling"
+                role="status"
+                aria-live="polite"
+              >
+                <span id="compile-indicator-text">Building…</span>
+              </span>
             </div>
 
             <div class="output-actions">

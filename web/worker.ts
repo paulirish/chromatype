@@ -8,6 +8,7 @@ export type WorkerRequest =
       id: number;
       fileName: string;
       bytes: ArrayBuffer;
+      baselineWoff2Bytes?: number;
       options: PatchFontOptions;
     }
   | {
@@ -39,6 +40,7 @@ export type WorkerResponse =
       type: "woff2-ready";
       id: number;
       woff2: ArrayBuffer;
+      baselineWoff2Bytes: number;
       compressMs: number;
     }
   | {
@@ -56,6 +58,7 @@ let cachedTtf: Uint8Array | undefined;
 let cachedFileName = "JetBrainsMono-Regular.ttf";
 let cachedSourceBytes = 0;
 let cachedInputFormat: "ttf" | "woff2" = "ttf";
+let cachedBaselineWoff2Bytes: number | undefined;
 
 function postReply(msg: WorkerResponse, transfer: Transferable[] = []): void {
   globalThis.postMessage(msg, { transfer });
@@ -79,6 +82,7 @@ async function handleLoadSource(
   cachedFileName = msg.fileName;
   cachedSourceBytes = raw.byteLength;
   cachedInputFormat = inputFormat;
+  cachedBaselineWoff2Bytes = inputFormat === "woff2" ? raw.byteLength : msg.baselineWoff2Bytes;
 
   const ttfCopy = result.ttf.slice().buffer;
   postReply(
@@ -122,13 +126,19 @@ async function handleExportWoff2(
   const start = performance.now();
   const { compressWoff2 } = await import("../src/woff2.ts");
   const woff2 = await compressWoff2(new Uint8Array(msg.ttf));
+  const compressMs = performance.now() - start;
+  if (cachedBaselineWoff2Bytes === undefined && cachedTtf) {
+    const baseline = await compressWoff2(cachedTtf);
+    cachedBaselineWoff2Bytes = baseline.byteLength;
+  }
   const woff2Copy = woff2.slice().buffer;
   postReply(
     {
       type: "woff2-ready",
       id: msg.id,
       woff2: woff2Copy,
-      compressMs: performance.now() - start,
+      baselineWoff2Bytes: cachedBaselineWoff2Bytes ?? 0,
+      compressMs,
     },
     [woff2Copy],
   );

@@ -13,6 +13,7 @@ interface FontPreset {
   readonly fileName: string;
   readonly url: string;
   readonly defaultFamily: string;
+  readonly baselineWoff2Bytes: number;
 }
 
 interface CodeSample {
@@ -38,6 +39,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "JetBrainsMono-Regular.ttf",
     url: "./fonts/JetBrainsMono-Regular.ttf",
     defaultFamily: "JetBrains Mono Chroma",
+    baselineWoff2Bytes: 92_396,
   },
   {
     id: "fira-code",
@@ -45,6 +47,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "FiraCode-Variable.ttf",
     url: "./fonts/FiraCode-Variable.ttf",
     defaultFamily: "Fira Code Chroma",
+    baselineWoff2Bytes: 106_344,
   },
   {
     id: "ibm-plex-mono",
@@ -52,6 +55,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "IBMPlexMono-Regular.ttf",
     url: "./fonts/IBMPlexMono-Regular.ttf",
     defaultFamily: "IBM Plex Mono Chroma",
+    baselineWoff2Bytes: 39_244,
   },
   {
     id: "roboto-mono",
@@ -59,6 +63,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "RobotoMono-Variable.ttf",
     url: "./fonts/RobotoMono-Variable.ttf",
     defaultFamily: "Roboto Mono Chroma",
+    baselineWoff2Bytes: 105_240,
   },
   {
     id: "source-code-pro",
@@ -66,6 +71,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "SourceCodePro-Variable.ttf",
     url: "./fonts/SourceCodePro-Variable.ttf",
     defaultFamily: "Source Code Pro Chroma",
+    baselineWoff2Bytes: 89_652,
   },
   {
     id: "inconsolata",
@@ -73,6 +79,7 @@ const FONT_PRESETS: readonly FontPreset[] = [
     fileName: "Inconsolata-Variable.ttf",
     url: "./fonts/Inconsolata-Variable.ttf",
     defaultFamily: "Inconsolata Chroma",
+    baselineWoff2Bytes: 151_708,
   },
 ];
 
@@ -134,6 +141,8 @@ interface AppState {
   pendingTtfAfterCompile: boolean;
   lastTtf: Uint8Array | null;
   lastWoff2: Uint8Array | null;
+  lastWoff2CompressMs: number | null;
+  baselineWoff2Bytes: number | null;
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
@@ -227,6 +236,8 @@ const state: AppState = {
   pendingTtfAfterCompile: false,
   lastTtf: null,
   lastWoff2: null,
+  lastWoff2CompressMs: null,
+  baselineWoff2Bytes: FONT_PRESETS[0]?.baselineWoff2Bytes ?? null,
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
@@ -589,16 +600,31 @@ function selectPreviewLanguage(langId: string): void {
 function renderSizeSummary(): void {
   if (!state.lastTtf || !state.lastStats) {
     dom.sizeSummary.textContent = "";
+    dom.sizeSummary.title = "";
     return;
   }
+  const buildMs = Math.max(1, Math.round(state.lastStats.elapsedMs));
   if (state.lastWoff2) {
-    dom.sizeSummary.textContent = `${formatKb(state.lastWoff2.byteLength)} WOFF2`;
+    const outKb = Math.round(state.lastWoff2.byteLength / 1024);
+    if (state.baselineWoff2Bytes && state.baselineWoff2Bytes > 0) {
+      const baseKb = Math.round(state.baselineWoff2Bytes / 1024);
+      const deltaKb = Math.round((state.lastWoff2.byteLength - state.baselineWoff2Bytes) / 1024);
+      const sign = deltaKb > 0 ? "+" : "";
+      const deltaStr = deltaKb === 0 ? "±0 KB" : `${sign}${String(deltaKb)} KB`;
+      dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2 (${deltaStr})`;
+      const compressPart =
+        state.lastWoff2CompressMs !== null
+          ? ` · WOFF2 compressed in ${String(Math.round(state.lastWoff2CompressMs))} ms`
+          : "";
+      dom.sizeSummary.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${deltaStr}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
+      return;
+    }
+    dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2`;
+    dom.sizeSummary.title = `OpenType tables built in ${String(buildMs)} ms`;
     return;
   }
-  const ttfBytes = state.lastTtf.byteLength;
-  const delta = ttfBytes - state.lastSourceBytes;
-  const sign = delta >= 0 ? "+" : "";
-  dom.sizeSummary.textContent = `${formatKb(ttfBytes)} TTF (${sign}${formatKb(delta)})`;
+  dom.sizeSummary.textContent = "… WOFF2";
+  dom.sizeSummary.title = `Compressing WOFF2 from ${formatKb(state.lastTtf.byteLength)} TTF`;
 }
 
 function renderEmbedCss(): void {
@@ -728,9 +754,11 @@ function triggerCompile(): void {
   state.latestBuildId = id;
   state.activeCompileId = id;
   state.lastWoff2 = null;
+  state.lastWoff2CompressMs = null;
   state.pendingWoff2BuildId = null;
   dom.studioStage.dataset.buildState = "compiling";
   showCompilingIndicator();
+  renderSizeSummary();
   renderEmbedCss();
 
   const req: WorkerRequest = {
@@ -755,6 +783,7 @@ function loadFontBuffer(
   opts: {
     presetId: string | null;
     defaultFamily?: string;
+    baselineWoff2Bytes?: number;
     allowProportional?: boolean;
   },
 ): void {
@@ -767,6 +796,8 @@ function loadFontBuffer(
   state.latestBuildId = id;
   state.activeCompileId = id;
   state.lastWoff2 = null;
+  state.lastWoff2CompressMs = null;
+  state.baselineWoff2Bytes = opts.baselineWoff2Bytes ?? null;
   state.pendingWoff2BuildId = null;
 
   const isProportionalOverride = opts.allowProportional ?? false;
@@ -784,6 +815,7 @@ function loadFontBuffer(
     id,
     fileName,
     bytes: transferBytes,
+    baselineWoff2Bytes: opts.baselineWoff2Bytes,
     options: {
       familyName: opts.presetId === null && !state.familyTouched ? undefined : resolvedFamilyName(),
       languages: [...state.languages],
@@ -843,6 +875,7 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
   loadFontBuffer(preset.fileName, cached, {
     presetId: preset.id,
     defaultFamily: preset.defaultFamily,
+    baselineWoff2Bytes: preset.baselineWoff2Bytes,
   });
 }
 
@@ -1058,6 +1091,10 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
     const woff2Bytes = new Uint8Array(msg.woff2);
     if (meta && meta.buildId === state.lastCompiledBuildId && !isCompilePending()) {
       state.lastWoff2 = woff2Bytes;
+      state.lastWoff2CompressMs = msg.compressMs;
+      if (msg.baselineWoff2Bytes > 0) {
+        state.baselineWoff2Bytes = msg.baselineWoff2Bytes;
+      }
       renderSizeSummary();
       if (meta.triggerDownload) {
         triggerFileDownload(
