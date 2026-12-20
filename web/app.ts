@@ -34,12 +34,12 @@ const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
 
 const FONT_PRESETS: readonly FontPreset[] = [
   {
-    id: "jetbrains-mono",
-    label: "JetBrains Mono",
-    fileName: "JetBrainsMono-Regular.ttf",
-    url: "./fonts/JetBrainsMono-Regular.ttf",
-    defaultFamily: "JetBrains Mono Chroma",
-    baselineWoff2Bytes: 92_396,
+    id: "inconsolata",
+    label: "Inconsolata",
+    fileName: "Inconsolata-Variable.ttf",
+    url: "./fonts/Inconsolata-Variable.ttf",
+    defaultFamily: "Inconsolata Chroma",
+    baselineWoff2Bytes: 151_708,
   },
   {
     id: "fira-code",
@@ -48,6 +48,22 @@ const FONT_PRESETS: readonly FontPreset[] = [
     url: "./fonts/FiraCode-Variable.ttf",
     defaultFamily: "Fira Code Chroma",
     baselineWoff2Bytes: 106_344,
+  },
+  {
+    id: "source-code-pro",
+    label: "Source Code Pro",
+    fileName: "SourceCodePro-Variable.ttf",
+    url: "./fonts/SourceCodePro-Variable.ttf",
+    defaultFamily: "Source Code Pro Chroma",
+    baselineWoff2Bytes: 89_652,
+  },
+  {
+    id: "jetbrains-mono",
+    label: "JetBrains Mono",
+    fileName: "JetBrainsMono-Regular.ttf",
+    url: "./fonts/JetBrainsMono-Regular.ttf",
+    defaultFamily: "JetBrains Mono Chroma",
+    baselineWoff2Bytes: 92_396,
   },
   {
     id: "ibm-plex-mono",
@@ -64,22 +80,6 @@ const FONT_PRESETS: readonly FontPreset[] = [
     url: "./fonts/RobotoMono-Variable.ttf",
     defaultFamily: "Roboto Mono Chroma",
     baselineWoff2Bytes: 105_240,
-  },
-  {
-    id: "source-code-pro",
-    label: "Source Code Pro",
-    fileName: "SourceCodePro-Variable.ttf",
-    url: "./fonts/SourceCodePro-Variable.ttf",
-    defaultFamily: "Source Code Pro Chroma",
-    baselineWoff2Bytes: 89_652,
-  },
-  {
-    id: "inconsolata",
-    label: "Inconsolata",
-    fileName: "Inconsolata-Variable.ttf",
-    url: "./fonts/Inconsolata-Variable.ttf",
-    defaultFamily: "Inconsolata Chroma",
-    baselineWoff2Bytes: 151_708,
   },
 ];
 
@@ -216,12 +216,12 @@ hoverPaletteStyle.id = "theme-hover-palette";
 document.head.append(hoverPaletteStyle);
 
 const state: AppState = {
-  activePresetId: FONT_PRESETS[0]?.id ?? "jetbrains-mono",
-  activeFileName: FONT_PRESETS[0]?.fileName ?? "JetBrainsMono-Regular.ttf",
+  activePresetId: FONT_PRESETS[0]?.id ?? "inconsolata",
+  activeFileName: FONT_PRESETS[0]?.fileName ?? "Inconsolata-Variable.ttf",
   activeFormat: "ttf",
   activeIsProportionalOverride: false,
   pendingProportionalFile: null,
-  familyName: FONT_PRESETS[0]?.defaultFamily ?? "JetBrains Mono Chroma",
+  familyName: FONT_PRESETS[0]?.defaultFamily ?? "Inconsolata Chroma",
   familyTouched: false,
   languages: ["typescript"],
   activePreviewLang: "typescript",
@@ -230,7 +230,7 @@ const state: AppState = {
   viewMode: "light",
   chromePolarity: "light",
   syntaxEnabled: true,
-  fontSize: 15,
+  fontSize: 14,
   activeSampleId: "ts-generics",
   sampleDirty: false,
   nextRequestId: 1,
