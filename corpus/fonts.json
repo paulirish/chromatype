@@ -106,7 +106,7 @@
       "id": "jetbrains-mono-woff2",
       "name": "JetBrains Mono WOFF2 (post v3.0)",
       "kind": "woff2",
-      "localPath": "dist/ts-font.woff2"
+      "localPath": "dist/chromatype.woff2"
     }
   ],
   "negativeFixtures": [

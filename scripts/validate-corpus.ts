@@ -106,7 +106,7 @@ h1 { font-size: 16px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
-  <h1>ts-font Corpus Visual Contact Sheet (${rows.length} fonts · Dark &amp; Light CPAL v1)</h1>
+  <h1>ChromaType Corpus Visual Contact Sheet (${rows.length} fonts · Dark &amp; Light CPAL v1)</h1>
   <div class="grid">${cards}</div>
 </body>
 </html>`;
@@ -296,7 +296,7 @@ export async function runCorpusValidation(
     "utf8",
   );
 
-  process.stdout.write("\n=== ts-font Autonomous Corpus Validation ===\n");
+  process.stdout.write("\n=== ChromaType Autonomous Corpus Validation ===\n");
   process.stdout.write(
     "| Font | Kind | Patch | Tok Acc | gvar | OTS | Dark RGB | Light RGB | Status |\n",
   );

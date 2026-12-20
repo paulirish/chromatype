@@ -6,7 +6,7 @@ const JSON_LITERALS: readonly string[] = ["false", "true", "null"];
 const JSON_PUNCT_CHARS = "{}[],:";
 
 const JSON_SAMPLE_CODE = `{
-  "name": "ts-font",
+  "name": "chromatype",
   "version": "1.0.0",
   "features": {
     "primary": "calt",

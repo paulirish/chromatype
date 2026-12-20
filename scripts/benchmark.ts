@@ -337,7 +337,7 @@ function evaluateCorpus(shaper: FontShaper): BenchmarkReport {
 
 function printReport(report: BenchmarkReport): void {
   const charsPerSec = Math.round((report.totalAllChars / Math.max(report.elapsedMs, 0.001)) * 1000);
-  console.log("=== ts-font Accuracy Benchmark ===");
+  console.log("=== ChromaType Accuracy Benchmark ===");
   console.log(`Font: ${report.fontPath}`);
   console.log(
     `Corpus: ${report.corpusLines} lines, ${report.totalVisibleChars} visible chars, ${report.totalTokens} tokens`,

@@ -251,25 +251,42 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
     try {
       await page.goto(url, { waitUntil: "domcontentloaded" });
 
-      // Wait for auto-loaded demo font to compile in Web Worker
+      // Wait for auto-loaded demo font (JetBrains Mono) to compile in Web Worker
       await page.waitForFunction(
-        () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
+        () => document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
         undefined,
         { timeout: 10_000 },
       );
 
-      const statusText = (await page.locator("#compile-status").textContent()) ?? "";
-      const msMatch = statusText.match(/Built in (\d+) ms/);
-      assert.ok(msMatch, `Unexpected compile status: "${statusText}"`);
-      const buildMs = Number(msMatch[1]);
+      const buildMs = Number(
+        (await page.locator("#studio-stage").getAttribute("data-build-ms")) ?? "9999",
+      );
       assert.ok(buildMs < 500, `Demo compile took ${buildMs}ms (expected < 500ms)`);
 
-      // Verify synced live <textarea> editing
+      // Verify clean UI invariants: zero "Monospace ✓" fluff, zero hex color inputs, attribution present
+      const bodyText = (await page.locator("body").textContent()) ?? "";
+      assert.ok(!bodyText.includes("Monospace ✓"), "Monospace ✓ badge should be removed");
+      assert.equal(await page.locator('input[type="color"]').count(), 0);
+      assert.ok(bodyText.includes("Heikki Lotvonen"), "Footer should credit Heikki Lotvonen");
+
+      // Verify synced live <textarea> editing across Split view
+      await page.locator('[data-view="split"]').click();
       await page.locator("#editor-dark").fill("const liveTest = 123; // synced");
       const lightVal = await page.locator("#editor-light").inputValue();
       assert.equal(lightVal, "const liveTest = 123; // synced");
 
-      // Verify multi-language packing (JSON ss01) + immediate concurrent Download .woff2 does NOT poison cache
+      // Switch preset font (Fira Code) and verify compile completes cleanly
+      await page.locator('[data-font-preset="fira-code"]').click();
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[data-font-preset="fira-code"]')?.getAttribute("aria-pressed") ===
+            "true" &&
+          document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
+        undefined,
+        { timeout: 10_000 },
+      );
+
+      // Verify multi-language packing (JSON ss01) + immediate concurrent Download .woff2 & .ttf (COV-R2)
       const dlJson1Promise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator("#lang-json-checkbox").check();
       await page.locator("#download-woff2-btn").click();
@@ -283,15 +300,28 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         ["calt", "ss01"],
         "Concurrent WOFF2 download while JSON compile is in-flight must include ss01",
       );
-      await page.waitForFunction(
-        () => (document.querySelector("#lang-pack-summary")?.textContent ?? "").includes("ss01"),
-        undefined,
-        { timeout: 10_000 },
-      );
-      const readout = (await page.locator("#active-feature-readout").textContent()) ?? "";
-      assert.ok(readout.includes('"ss01" 1'), `Expected ss01 feature readout, got "${readout}"`);
 
-      // Verify Embed CSS keeps primary calt enabled globally, escapes quotes, and matches empty-name fallback ("TS Font")
+      // Verify COV-R2: editing family name (debounced) + immediately clicking .ttf downloads fresh nameID 1
+      await page.locator("#family-name-input").fill("Acme Brand Mono");
+      const dlTtfPromise = page.waitForEvent("download", { timeout: 20_000 });
+      await page.locator("#download-ttf-btn").click();
+      const dlTtf = await dlTtfPromise;
+      const dlTtfPath = await dlTtf.path();
+      assert.ok(dlTtfPath);
+      const dlTtfBytes = new Uint8Array(await readFile(dlTtfPath));
+      assert.equal(
+        Buffer.from(dlTtfBytes).includes(Buffer.from("Acme Brand Mono", "utf16le")) ||
+          Buffer.from(dlTtfBytes).includes(Buffer.from("Acme Brand Mono", "latin1")) ||
+          Buffer.from(dlTtfBytes).includes(
+            Buffer.from(Array.from("Acme Brand Mono").flatMap((c) => [0, c.charCodeAt(0)])),
+          ),
+        true,
+        "Deferred .ttf download must contain freshly edited family name",
+      );
+
+      // Verify Embed CSS drawer keeps primary calt enabled, escapes quotes, and handles empty fallback
+      await page.locator("#toggle-css-btn").click();
+      assert.equal(await page.locator("#css-drawer").isVisible(), true);
       const embedCssJson = (await page.locator("#css-embed-code").textContent()) ?? "";
       assert.match(
         embedCssJson,
@@ -305,9 +335,9 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       await page.locator("#family-name-input").fill("");
       const embedCssEmpty = (await page.locator("#css-embed-code").textContent()) ?? "";
       assert.ok(
-        embedCssEmpty.includes('font-family: "TS Font";') &&
-          embedCssEmpty.includes('src: url("./ts-font.woff2") format("woff2");'),
-        `Cleared family name must consistently fall back to "TS Font" / "./ts-font.woff2":\n${embedCssEmpty}`,
+        embedCssEmpty.includes('font-family: "ChromaType Font";') &&
+          embedCssEmpty.includes('src: url("./chromatype-font.woff2") format("woff2");'),
+        `Cleared family name must consistently fall back:\n${embedCssEmpty}`,
       );
       await page.locator("#family-name-input").fill('My "Quoted" Font');
       const embedCssQuoted = (await page.locator("#css-embed-code").textContent()) ?? "";
@@ -315,29 +345,21 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         embedCssQuoted.includes('font-family: "My \\"Quoted\\" Font";'),
         `Expected escaped quotes in Embed CSS, got:\n${embedCssQuoted}`,
       );
-      await page.locator("#family-name-input").fill("JetBrains Mono TS");
+      await page.locator("#family-name-input").fill("JetBrains Mono Chroma");
       await page.waitForFunction(
-        () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
+        () => document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
         undefined,
         { timeout: 10_000 },
       );
 
-      // Switch back to TypeScript tab and test Owl preset + immediate concurrent Download .woff2 click
+      // Switch back to TypeScript tab and test Tokyo Night preset + immediate concurrent Download .woff2
       await page.locator('[data-lang-tab="typescript"]').click();
       const raceDownloadPromise = page.waitForEvent("download", { timeout: 20_000 });
-      await page.locator('[data-preset="owl"]').click();
+      await page.locator('[data-preset="tokyo-night"]').click();
       await page.locator("#download-woff2-btn").click();
       await raceDownloadPromise;
       await page.waitForFunction(
-        () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
-        undefined,
-        { timeout: 10_000 },
-      );
-
-      const kwHexInput = page.locator('input[aria-label="Keyword dark hex color"]');
-      await kwHexInput.fill("#ff66aa");
-      await page.waitForFunction(
-        () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
+        () => document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
         undefined,
         { timeout: 10_000 },
       );
@@ -347,26 +369,27 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         await page.locator("#font-file-input").setInputFiles(DEJAVU_PATH);
         await page.waitForFunction(
           () =>
-            (document.querySelector("#dropzone-subline")?.textContent ?? "").includes(
-              "DejaVu Sans Mono",
+            (document.querySelector("#dropzone-headline")?.textContent ?? "").includes(
+              "DejaVuSansMono.ttf",
             ),
           undefined,
           { timeout: 10_000 },
         );
       }
 
-      // Upload a real .woff2 font (dist/ts-font.woff2)
+      // Upload a real .woff2 font (dist/chromatype.woff2)
       await page.locator("#font-file-input").setInputFiles(DEFAULT_WOFF2_PATH);
       await page.waitForFunction(
-        () => (document.querySelector("#font-format-pill")?.textContent ?? "").includes("WOFF2"),
+        () =>
+          (document.querySelector("#dropzone-subline")?.textContent ?? "").includes("WOFF2") &&
+          document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
         undefined,
         { timeout: 10_000 },
       );
 
-      // Upload a CFF .otf font -> must show actionable alert while preserving active font metadata & restoring status on Dismiss
+      // Upload a CFF .otf font -> shows inline alert, preserves active metadata, and COV-R3: clears automatically on next compile
       if (existsSync(INCONSOLATA_OTF_PATH)) {
         const prevHeadline = (await page.locator("#dropzone-headline").textContent()) ?? "";
-        const prevSubline = (await page.locator("#dropzone-subline").textContent()) ?? "";
         await page.locator("#font-file-input").setInputFiles(INCONSOLATA_OTF_PATH);
         await page.waitForFunction(
           () => !document.querySelector<HTMLElement>("#dropzone-error")?.hidden,
@@ -376,16 +399,19 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         const errText = (await page.locator("#dropzone-error-text").textContent()) ?? "";
         assert.match(errText, /CFF \(\.otf\)/i);
         assert.equal(await page.locator("#dropzone-headline").textContent(), prevHeadline);
-        assert.equal(await page.locator("#dropzone-subline").textContent(), prevSubline);
-        await page.locator("#dismiss-error-btn").click();
-        assert.equal(await page.locator("#compile-dot").getAttribute("data-state"), "ready");
-        assert.match(
-          (await page.locator("#compile-status").textContent()) ?? "",
-          /Built in \d+ ms/,
+
+        // COV-R3: Changing theme without clicking Dismiss clears the stale dropzone alert cleanly
+        await page.locator('[data-preset="catppuccin"]').click();
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready" &&
+            document.querySelector<HTMLElement>("#dropzone-error")?.hidden === true,
+          undefined,
+          { timeout: 10_000 },
         );
       }
 
-      // Download .woff2 and verify the blob is a valid wOF2 that shapes in HarfBuzz
+      // Download .woff2 and verify the blob is a valid wOF2 with Catppuccin palette that shapes in HarfBuzz
       const downloadPromise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator("#download-woff2-btn").click();
       const download = await downloadPromise;
@@ -400,7 +426,10 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
 
       const ttfFromDownload = await decompressWoff2(downloadedBytes);
       const shaper = FontShaper.fromBytes(ttfFromDownload, "downloaded-woff2");
-      assert.equal(shaper.getCpalTable().palettes[0]?.[2]?.hex, "#ff66aa");
+      assert.equal(
+        shaper.getCpalTable().palettes[0]?.[2]?.hex,
+        getThemePreset("catppuccin").dark.kw,
+      );
       const shaped = shaper.shape("const x = 42;");
       assert.deepEqual(
         shaped.slice(0, 5).map((c) => c.bucket),

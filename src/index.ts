@@ -213,7 +213,7 @@ export async function patchFont(
   });
   const contrast = evaluatePaletteContrast(dark, light, preset.darkBg, preset.lightBg);
 
-  const familyName = options.familyName?.trim() || `${originalFamily} TS`;
+  const familyName = options.familyName?.trim() || `${originalFamily} Chroma`;
   const paletteLabels = ["Dark", "Light"];
   const entryLabels = BUCKET_META.map((b) => b.label);
   const nameRewrite = rebuildNameTable({

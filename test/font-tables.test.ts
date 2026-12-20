@@ -11,8 +11,8 @@ import {
   verifySfntChecksums,
 } from "../src/shaper.ts";
 
-describe("OpenType binary tables (dist/ts-font.ttf & dist/ts-font.woff2)", () => {
-  it("emits dist/ts-font.ttf and dist/ts-font.woff2 with valid checksums and wOF2 signature", () => {
+describe("OpenType binary tables (dist/chromatype.ttf & dist/chromatype.woff2)", () => {
+  it("emits dist/chromatype.ttf and dist/chromatype.woff2 with valid checksums and wOF2 signature", () => {
     const ttfSize = statSync(DEFAULT_FONT_PATH).size;
     const ttfBytes = new Uint8Array(readFileSync(DEFAULT_FONT_PATH));
     const woff2Bytes = readFileSync(DEFAULT_WOFF2_PATH);

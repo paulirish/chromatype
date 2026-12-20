@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { evaluatePaletteContrast, THEME_PRESETS } from "../src/grammar/themes.ts";
 import { patchFont } from "../src/index.ts";
 import {
   appendEmptyGlyphsTtf,
@@ -475,17 +476,17 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
     assert.equal(av.getUint16(6, false) & 0x0fff, 1, "Kept tuple must be shared tuple index 1");
   });
 
-  it("invokes CLI cleanly through a symlink and defaults --name to '<OriginalFamily> TS'", async () => {
+  it("invokes CLI cleanly through a symlink and defaults --name to '<OriginalFamily> Chroma'", async () => {
     const cliDist = resolve(REPO_ROOT, "dist", "cli.js");
     if (!existsSync(cliDist)) {
       return;
     }
-    const tmp = mkdtempSync(join(tmpdir(), "ts-font-cli-test-"));
+    const tmp = mkdtempSync(join(tmpdir(), "chromatype-cli-test-"));
     try {
-      const linkPath = join(tmp, "ts-font");
+      const linkPath = join(tmp, "chromatype");
       symlinkSync(cliDist, linkPath);
       const helpOut = execFileSync(process.execPath, [linkPath, "--help"], { encoding: "utf8" });
-      assert.match(helpOut, /Usage: ts-font/);
+      assert.match(helpOut, /Usage: chromatype/);
 
       if (existsSync(DEJAVU_PATH)) {
         const outWoff2 = join(tmp, "dejavu.woff2");
@@ -494,12 +495,29 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
           [linkPath, "--input", DEJAVU_PATH, "--output", outWoff2],
           { encoding: "utf8" },
         );
-        assert.match(cliOut, /Family: DejaVu Sans Mono TS/);
+        assert.match(cliOut, /Family: DejaVu Sans Mono Chroma/);
         assert.match(cliOut, /bytes WOFF2\)/);
         assert.equal(readFileSync(outWoff2).subarray(0, 4).toString("ascii"), "wOF2");
       }
     } finally {
       await rm(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies all curated THEME_PRESETS pass WCAG AA (>= 4.5:1) in both Dark and Light modes", () => {
+    assert.ok(THEME_PRESETS.length >= 6);
+    for (const preset of THEME_PRESETS) {
+      const report = evaluatePaletteContrast(
+        preset.dark,
+        preset.light,
+        preset.darkBg,
+        preset.lightBg,
+      );
+      assert.equal(
+        report.allPassAA,
+        true,
+        `Theme ${preset.id} failed WCAG AA (minDark=${report.minDarkRatio.toFixed(2)}, minLight=${report.minLightRatio.toFixed(2)})`,
+      );
     }
   });
 });
