@@ -520,4 +520,62 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
       );
     }
   });
+
+  it("packs all 7 languages into static and variable fonts within uint16 LookupList headroom", async () => {
+    const all7 = ["typescript", "json", "html", "python", "css", "sql", "bash"];
+    const fontPaths = [
+      JETBRAINS_PATH,
+      resolve(REPO_ROOT, "fonts", "FiraCode-Variable.ttf"),
+      resolve(REPO_ROOT, "fonts", "Inconsolata-Variable.ttf"),
+    ].filter((p) => existsSync(p));
+
+    assert.ok(fontPaths.length >= 2, "Expected static and variable bundled fonts");
+
+    for (const fontPath of fontPaths) {
+      const raw = new Uint8Array(readFileSync(fontPath));
+      const result = await patchFont(raw, {
+        languages: all7,
+        includeWoff2: true,
+      });
+
+      assert.equal(verifySfntChecksums(result.ttf).ok, true, `checksums failed on ${fontPath}`);
+      assert.ok(result.woff2 && result.woff2.byteLength > 20_000, "expected compressed WOFF2");
+      assert.ok(
+        result.woff2.byteLength < 300_000,
+        `7-lang WOFF2 unexpectedly large on ${fontPath}: ${result.woff2.byteLength} bytes`,
+      );
+
+      const shaper = FontShaper.fromBytes(result.ttf, fontPath);
+      assert.equal(verifyGvarSync(shaper.tables).ok, true, `gvar sync failed on ${fontPath}`);
+
+      const gsub = shaper.getGsubHeader();
+      assert.deepEqual(gsub.featureTags, ["calt", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06"]);
+
+      // Assert comfortable uint16 headroom for LookupList lookup offset entries (< 60,000 / 65,535)
+      const gsubBytes = shaper.requireTable("GSUB");
+      const dv = new DataView(gsubBytes.buffer, gsubBytes.byteOffset, gsubBytes.byteLength);
+      const llOff = gsub.lookupListOffset;
+      const lookupCount = dv.getUint16(llOff, false);
+      let maxLookupOff = 0;
+      for (let i = 0; i < lookupCount; i += 1) {
+        const off = dv.getUint16(llOff + 2 + i * 2, false);
+        if (off > maxLookupOff) {
+          maxLookupOff = off;
+        }
+      }
+      assert.ok(
+        maxLookupOff < 60_000,
+        `GSUB LookupList max offset ${maxLookupOff} approaches uint16 limit (65535)`,
+      );
+
+      // Smoke-check every packed language feature in HarfBuzz
+      assert.equal(shaper.shape("const x = 1;", ["+calt"])[0]?.bucket, "kw");
+      assert.equal(shaper.shape('{"a": true}', ["-calt", "+ss01"])[1]?.bucket, "str");
+      assert.equal(shaper.shape('<div id="a">', ["-calt", "+ss02"])[1]?.bucket, "kw");
+      assert.equal(shaper.shape("def foo(self):", ["-calt", "+ss03"])[0]?.bucket, "kw");
+      assert.equal(shaper.shape("@media (min-width: 1px)", ["-calt", "+ss04"])[0]?.bucket, "kw");
+      assert.equal(shaper.shape("SELECT COUNT(*) FROM t;", ["-calt", "+ss05"])[0]?.bucket, "kw");
+      assert.equal(shaper.shape("export FOO=1", ["-calt", "+ss06"])[0]?.bucket, "kw");
+    }
+  });
 });

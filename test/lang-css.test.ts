@@ -140,6 +140,10 @@ describe("CSS OpenType shaping", () => {
     assert.equal(bucketOf(nonNum, "div"), "kw");
     assert.equal(bucketOf(nonNum, "340px"), "num");
     assert.equal(bucketOf(nonNum, "1fr"), "num");
+
+    const multiDigitIdent = "grid-area: a11y; animation-name: foo12;";
+    assert.equal(bucketOf(multiDigitIdent, "a11y"), "plain");
+    assert.equal(bucketOf(multiDigitIdent, "foo12"), "plain");
   });
 
   test("highlights HTML tag selectors (including descendants) only outside property values", () => {

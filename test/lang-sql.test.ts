@@ -100,6 +100,9 @@ describe("SQL OpenType shaping", () => {
     assert.equal(bucketOf(line, "1.5e-3"), "num");
     assert.equal(bucketOf(line, "<>"), "op");
     assert.equal(bucketOf(line, "!="), "op");
+
+    const longFn = `SELECT get_font_advance_width_info(build_id) FROM font_builds;`;
+    assert.equal(bucketOf(longFn, "get_font_advance_width_info"), "fn");
   });
 
   test("guards keyword/type boundaries inside identifiers and after member dots", () => {

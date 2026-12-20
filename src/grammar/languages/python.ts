@@ -8,7 +8,7 @@ import {
   LOWER_CHARS,
   OPERATOR_CHARS,
   UPPER_CHARS,
-  buildCallLookaheadLookup,
+  buildCallCascadeLookups,
   buildWordLengthLookups,
   normalizeTransientPairs,
 } from "../ir.ts";
@@ -413,7 +413,6 @@ function buildPyNumberLookups(
   const underscore: GlyphSet = [atlas.charGid("_")];
   const period: GlyphSet = [atlas.charGid(".")];
   const numSuffix: GlyphSet = [atlas.charGid("j"), atlas.charGid("J")];
-  const nonDigitIdent = atlas.charsGids(PY_IDENT_START_CHARS);
 
   const lexNumbers: GsubLookupSpec = {
     kind: "chain",
@@ -487,7 +486,7 @@ function buildPyNumberLookups(
           { sequenceIndex: 1, lookupName: "to_num" },
         ],
       },
-      { backtrack: [nonDigitIdent], input: [digits], actions: [] },
+      { backtrack: [ident], input: [digits], actions: [] },
       { input: [digits], actions: [{ sequenceIndex: 0, lookupName: "to_num" }] },
     ],
   };
@@ -615,16 +614,15 @@ function buildPyFunctionAndDecoratorLookups(
     ],
   };
 
-  const calls = buildCallLookaheadLookup({
+  const calls = buildCallCascadeLookups({
     atlas,
-    name: "py_calls",
-    identStartChars: PY_IDENT_START_CHARS,
+    prefix: "py_calls",
     identChars: PY_IDENT_CHARS,
   });
 
   return {
-    lookups: [decorators, defNames, calls],
-    names: [decorators.name, defNames.name, calls.name],
+    lookups: [decorators, defNames, ...calls.lookups],
+    names: [decorators.name, defNames.name, ...calls.names],
   };
 }
 

@@ -124,6 +124,10 @@ describe("Bash OpenType shaping", () => {
     assert.equal(bucketOf(nums, "ls"), "plain");
     assert.equal(bucketOf(nums, "true"), "fn");
 
+    const multiDigitVar = `echo $10 ${"sha256"} ${"${10:-0}"}`;
+    assert.equal(bucketOf(multiDigitVar, "$10"), "plain");
+    assert.equal(bucketOf(multiDigitVar, "sha256"), "plain");
+
     const cond = `if [[ "$x" == "a" || -n "$y" ]]; then count=$((count + 1)); fi`;
     assert.equal(bucketOf(cond, "[["), "op");
     assert.equal(bucketOf(cond, "=="), "op");

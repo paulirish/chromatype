@@ -4,7 +4,7 @@ import {
   DIGIT_CHARS,
   LOWER_CHARS,
   UPPER_CHARS,
-  buildCallLookaheadLookup,
+  buildCallCascadeLookups,
   buildWordLengthLookups,
   normalizeTransientPairs,
 } from "../ir.ts";
@@ -347,18 +347,17 @@ export const SQL_GRAMMAR: LanguageGrammar = {
     lookups.push(...builtinTypes.lookups);
     featureLookups.push(...builtinTypes.lookupNames);
 
-    const calls = buildCallLookaheadLookup({
-      atlas,
-      name: "sql_calls",
-      identStartChars: SQL_IDENT_START_CHARS,
-      identChars: SQL_IDENT_CHARS,
-    });
-    lookups.push(calls);
-    featureLookups.push(calls.name);
-
     const nums = buildSqlNumberLookups(atlas, ident);
     lookups.push(nums);
     featureLookups.push(nums.name);
+
+    const calls = buildCallCascadeLookups({
+      atlas,
+      prefix: "sql_calls",
+      identChars: SQL_IDENT_CHARS,
+    });
+    lookups.push(...calls.lookups);
+    featureLookups.push(...calls.names);
 
     const opBase = atlas.charsGids(SQL_OP_CHARS);
     const opColor = atlas.charsGids(SQL_OP_CHARS, "op");

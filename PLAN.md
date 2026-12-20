@@ -41,12 +41,13 @@ Roadmap, completed milestones, and open engineering tracks for **ChromaType** (`
   - Add GitHub Pages (or Cloudflare Pages) deployment workflow for `site/`.
   - Verify `npm pack --dry-run` tarball contents and publish `chromatype` to npm (with Trusted Publishing / OIDC).
 
-### Phase 5: Multi-Language Expansion (Oracle-Driven)
-Add everyday programming/markup languages packing cleanly into `calt` / `ss01`–`ss20` (~3–10 KB Brotli per extra language), each paired with its own real tokenizer oracle + accuracy benchmark + Chrome pixel probe:
-- [ ] **CSS**: at-rules (`@media`, `@layer`, `@font-face`), properties, functions (`oklch()`, `light-dark()`, `clamp()`), hex/dimension units, `/* ... */` comments.
-- [ ] **HTML / XML**: tag names, attributes, quoted values, `<!-- ... -->` comments, character entities.
-- [ ] **Python**: `#` line comments, keywords (`def`, `class`, `async`, `import`, `match`), decorators (`@dataclass`), strings/f-strings, `True`/`False`/`None`, numbers.
-- [ ] **SQL** and/or **Bash / Shell** and/or **Diff / Markdown**: high-value `<pre>` & terminal snippet languages.
+### Phase 5: Multi-Language Expansion (Oracle-Driven) (Completed)
+All 7 everyday programming/markup languages pack cleanly into a single font (`calt` + `ss01`–`ss06`, `117 ms` compile, `60 ms` in browser Web Worker, `< 37%` of `uint16` `LookupList` headroom), verified against frozen corpora via `@pierre/highlights` (`ts.createScanner` for TypeScript) and Chrome OTS + Dark/Light RGB pixel probes:
+- [x] **HTML** (`ss02`): `99.9%` token / `100.0%` visible-char accuracy — tag-scoped strings (`<p>Don't</p>` stays plain), `<!-- ... -->` comments, `<!DOCTYPE html>`, custom elements, hyphenated/boolean attributes, multi-line tag continuations, character entities.
+- [x] **Python** (`ss03`): `99.9%` token / `100.0%` visible-char accuracy — `#` comments, single/double/raw/byte/f-strings + inline triple-quoted strings, `@decorator`, `self`/`cls`, keywords (`async`/`match`/`case`), `True`/`False`/`None`, builtin & PascalCase types, numbers, function defs & calls.
+- [x] **CSS** (`ss04`): `100.0%` token / `100.0%` visible-char accuracy — `@layer`/`@media`/`@container`/`@keyframes`/`!important`, `--custom-properties`, properties, functions (`oklch()`, `light-dark()`, `clamp()`), hex colors vs `#id`/`.class`/`:pseudo` selectors, descendant tag selectors, dimension units, `/* ... */` comments.
+- [x] **SQL** (`ss05`): `99.4%` token / `98.5%` visible-char accuracy — `--` & `/* */` comments, doubled-quote `'It''s'` escapes, case-insensitive keywords & builtin types via `[lower, upper]` `GlyphSet`s, window/aggregate functions, casts, identifier boundary guards.
+- [x] **Bash / Shell** (`ss06`): `99.2%` token / `98.6%` visible-char accuracy — shebang & `#` comments vs `${#arr[@]}` / `"#hex"`, literal `'...'` vs interpolated `"..."` with `$var`/`${...}`, keywords, command-position builtins & functions, pipes/redirects/fd numbers.
 
 ### Phase 6: Font Format & Typography Craft Upgrades (Nice-to-Have)
 - [ ] **CFF `.otf` Empty-Glyph Appender**:

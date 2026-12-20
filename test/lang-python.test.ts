@@ -70,11 +70,17 @@ describe("Python OpenType shaping", () => {
     assert.equal(bucketOf(defLine, "FontArtifact"), "type");
   });
 
-  test("does not miscolor keywords embedded inside identifiers or member calls", () => {
+  test("does not miscolor keywords, multi-digit identifiers, or long (>24-char) calls", () => {
     const line = "def_count = re.match(pattern, class_name)";
     assert.equal(bucketOf(line, "def_count"), "plain");
     assert.equal(bucketOf(line, "match"), "fn");
     assert.equal(bucketOf(line, "class_name"), "plain");
+
+    const digitsAndLongCall = "sha256_hash = process_font_configuration(base64_in, item99)";
+    assert.equal(bucketOf(digitsAndLongCall, "sha256_hash"), "plain");
+    assert.equal(bucketOf(digitsAndLongCall, "process_font_configuration"), "fn");
+    assert.equal(bucketOf(digitsAndLongCall, "base64_in"), "plain");
+    assert.equal(bucketOf(digitsAndLongCall, "item99"), "plain");
   });
 
   test("packs cleanly alongside typescript, json, and html with strict monospace widths", async () => {

@@ -122,26 +122,12 @@ const SAMPLES: readonly CodeSample[] = [
       "}",
     ].join("\n"),
   },
-  {
-    id: "json-manifest",
-    label: "JSON Config",
-    languageId: "json",
-    code: [
-      "{",
-      '  "name": "chromatype",',
-      '  "version": "0.1.0",',
-      '  "private": false,',
-      '  "url": "https://a1b2c3d4e5.example.com/schema.json",',
-      '  "languages": ["typescript", "json"],',
-      '  "metrics": {',
-      '    "tokenAccuracy": 99.7,',
-      '    "monospaceViolations": 0,',
-      '    "offset": -42,',
-      '    "extra": null',
-      "  }",
-      "}",
-    ].join("\n"),
-  },
+  ...LANGUAGES.filter((lang) => lang.id !== "typescript").map((lang) => ({
+    id: `${lang.id}-sample`,
+    label: `${lang.name} Sample`,
+    languageId: lang.id,
+    code: lang.sampleCode,
+  })),
 ];
 
 interface AppState {
@@ -224,13 +210,9 @@ const dom = {
   dragOverlay: getEl("drag-overlay", HTMLDivElement),
 };
 
-const SHORT_LANG_LABELS: Readonly<Record<string, string>> = {
-  typescript: "TS / JS",
-  json: "JSON",
-};
-
-function shortLangLabel(langId: string, fallbackName: string): string {
-  return SHORT_LANG_LABELS[langId] ?? fallbackName;
+function shortLangLabel(langId: string): string {
+  const lang = LANGUAGES.find((l) => l.id === langId);
+  return lang ? lang.shortName : langId;
 }
 
 const initialPolarity: Polarity = window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -438,7 +420,7 @@ function renderLanguageGrid(): void {
 
     const name = document.createElement("span");
     name.className = "tile-label";
-    name.textContent = shortLangLabel(lang.id, lang.name);
+    name.textContent = lang.shortName;
 
     left.append(input, name);
     label.append(left);
@@ -546,16 +528,16 @@ function renderStageLanguageTabs(): void {
 
   dom.stageLangTabs.hidden = false;
   state.languages.forEach((langId, idx) => {
-    const lang = LANGUAGES.find((l) => l.id === langId);
+    const selected = langId === state.activePreviewLang;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "seg-btn";
     btn.setAttribute("role", "tab");
     btn.dataset.langTab = langId;
-    btn.setAttribute("aria-selected", String(langId === state.activePreviewLang));
+    btn.setAttribute("aria-selected", String(selected));
 
     const name = document.createElement("span");
-    name.textContent = shortLangLabel(langId, lang ? lang.name : langId);
+    name.textContent = shortLangLabel(langId);
 
     const tag = document.createElement("span");
     tag.className = "seg-tag";
@@ -566,6 +548,9 @@ function renderStageLanguageTabs(): void {
       selectPreviewLanguage(langId);
     });
     dom.stageLangTabs.append(btn);
+    if (selected) {
+      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   });
 
   document.documentElement.style.setProperty("--preview-features", activeFeatureCssValue());
@@ -818,6 +803,10 @@ function toggleLanguage(langId: string, checked: boolean): void {
     state.languages = state.languages.filter((id) => id !== langId);
     if (!state.languages.includes(state.activePreviewLang)) {
       state.activePreviewLang = state.languages[0] ?? "typescript";
+      const matchingSample = SAMPLES.find((s) => s.languageId === state.activePreviewLang);
+      if (matchingSample && !state.sampleDirty) {
+        loadSample(matchingSample.id);
+      }
     }
   }
 

@@ -14,11 +14,13 @@ import {
   startEphemeralServer,
 } from "../../scripts/chrome-probe.ts";
 import { getThemePreset } from "../../src/grammar/themes.ts";
+import { patchFont } from "../../src/index.ts";
 import { DEFAULT_WOFF2_PATH, FontShaper } from "../../src/shaper.ts";
 import { decompressWoff2 } from "../../src/woff2.ts";
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const SITE_DIR = resolve(REPO_ROOT, "site");
+const JETBRAINS_PATH = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
 const DEJAVU_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf";
 const INCONSOLATA_OTF_PATH = "/usr/share/fonts/truetype/inconsolata/Inconsolata.otf";
 
@@ -71,6 +73,140 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         `Light palette RGB probe failures: ${JSON.stringify(probe.lightChecks.filter((c) => !c.ok))}`,
       );
       assert.equal(probe.ok, true);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it("packs all 7 languages (calt + ss01..ss06) and passes Chrome OTS + RGB pixel probes on every language", async () => {
+    const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const packed = await patchFont(raw, {
+      languages: ["typescript", "json", "html", "python", "css", "sql", "bash"],
+      includeWoff2: true,
+    });
+    assert.ok(packed.woff2, "Expected compressed 7-language WOFF2");
+
+    const langProbes = [
+      {
+        lang: "typescript",
+        features: '"calt" 1',
+        spans: [
+          { line: "const n = 42; // hi", token: "const", expected: "kw" as const },
+          { line: "const n = 42; // hi", token: "42", expected: "num" as const },
+          { line: "const n = 42; // hi", token: "// hi", expected: "cmt" as const },
+        ],
+      },
+      {
+        lang: "json",
+        features: '"calt" 0, "ss01" 1',
+        spans: [
+          { line: '{"ok": true, "n": 42}', token: '"ok"', expected: "str" as const },
+          { line: '{"ok": true, "n": 42}', token: "true", expected: "kw" as const },
+          { line: '{"ok": true, "n": 42}', token: "42", expected: "num" as const },
+        ],
+      },
+      {
+        lang: "html",
+        features: '"calt" 0, "ss02" 1',
+        spans: [
+          { line: '<my-el data-id="1">Don\'t</my-el>', token: "my-el", expected: "kw" as const },
+          { line: '<my-el data-id="1">Don\'t</my-el>', token: "data-id", expected: "dec" as const },
+          { line: '<my-el data-id="1">Don\'t</my-el>', token: '"1"', expected: "str" as const },
+          { line: '<my-el data-id="1">Don\'t</my-el>', token: "Don't", expected: "plain" as const },
+        ],
+      },
+      {
+        lang: "python",
+        features: '"calt" 0, "ss03" 1',
+        spans: [
+          {
+            line: "@dataclass def run(self) -> int: # ok",
+            token: "@dataclass",
+            expected: "dec" as const,
+          },
+          { line: "@dataclass def run(self) -> int: # ok", token: "def", expected: "kw" as const },
+          { line: "@dataclass def run(self) -> int: # ok", token: "run", expected: "fn" as const },
+          {
+            line: "@dataclass def run(self) -> int: # ok",
+            token: "int",
+            expected: "type" as const,
+          },
+          {
+            line: "@dataclass def run(self) -> int: # ok",
+            token: "# ok",
+            expected: "cmt" as const,
+          },
+        ],
+      },
+      {
+        lang: "css",
+        features: '"calt" 0, "ss04" 1',
+        spans: [
+          { line: ".card:hover { color: #79c0ff; }", token: ".card", expected: "type" as const },
+          { line: ".card:hover { color: #79c0ff; }", token: ":hover", expected: "dec" as const },
+          { line: ".card:hover { color: #79c0ff; }", token: "color", expected: "fn" as const },
+          { line: ".card:hover { color: #79c0ff; }", token: "#79c0ff", expected: "num" as const },
+        ],
+      },
+      {
+        lang: "sql",
+        features: '"calt" 0, "ss05" 1',
+        spans: [
+          {
+            line: "SELECT COUNT(*) FROM t WHERE s = 'it''s';",
+            token: "SELECT",
+            expected: "kw" as const,
+          },
+          {
+            line: "SELECT COUNT(*) FROM t WHERE s = 'it''s';",
+            token: "COUNT",
+            expected: "fn" as const,
+          },
+          {
+            line: "SELECT COUNT(*) FROM t WHERE s = 'it''s';",
+            token: "'it''s'",
+            expected: "str" as const,
+          },
+        ],
+      },
+      {
+        lang: "bash",
+        features: '"calt" 0, "ss06" 1',
+        spans: [
+          { line: 'export X="hi $USER" # cmt', token: "export", expected: "kw" as const },
+          { line: 'export X="hi $USER" # cmt', token: '"hi', expected: "str" as const },
+          { line: 'export X="hi $USER" # cmt', token: "# cmt", expected: "cmt" as const },
+        ],
+      },
+    ];
+
+    const page = await context.newPage();
+    try {
+      for (const spec of langProbes) {
+        const probe = await runCanvasColorProbe({
+          page,
+          fontBytes: packed.woff2,
+          fontFamily: `All7_${spec.lang}`,
+          fontFeatureSettings: spec.features,
+          spans: spec.spans,
+        });
+        assert.deepEqual(
+          probe.otsErrors,
+          [],
+          `[${spec.lang}] OTS errors: ${probe.otsErrors.join("; ")}`,
+        );
+        assert.ok(probe.widthDriftPx < 0.5, `[${spec.lang}] width drift ${probe.widthDriftPx}px`);
+        assert.deepEqual(
+          probe.darkChecks.filter((c) => !c.ok),
+          [],
+          `[${spec.lang}] Dark probe failed: ${JSON.stringify(probe.darkChecks.filter((c) => !c.ok))}`,
+        );
+        assert.deepEqual(
+          probe.lightChecks.filter((c) => !c.ok),
+          [],
+          `[${spec.lang}] Light probe failed: ${JSON.stringify(probe.lightChecks.filter((c) => !c.ok))}`,
+        );
+      }
     } finally {
       await page.close();
     }

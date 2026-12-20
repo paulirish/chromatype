@@ -572,7 +572,6 @@ function buildCssFunctionLookups(atlas: GlyphAtlas): {
 
 function buildCssNumberLookup(atlas: GlyphAtlas): GsubLookupSpec {
   const ident = atlas.charsGids(CSS_IDENT_CHARS);
-  const nonDigitIdent = atlas.charsGids(CSS_IDENT_START_CHARS);
   const digits = atlas.charsGids(DIGIT_CHARS);
   const unitLetters = atlas.charsGids(CSS_ALPHA_CHARS);
   const period: GlyphSet = [atlas.charGid(".")];
@@ -630,7 +629,7 @@ function buildCssNumberLookup(atlas: GlyphAtlas): GsubLookupSpec {
         lookahead: [period, digits],
         actions: [{ sequenceIndex: 0, lookupName: "to_num" }],
       },
-      { backtrack: [nonDigitIdent], input: [period, digits], actions: [] },
+      { backtrack: [ident], input: [period, digits], actions: [] },
       {
         input: [period, digits],
         actions: [
@@ -638,7 +637,7 @@ function buildCssNumberLookup(atlas: GlyphAtlas): GsubLookupSpec {
           { sequenceIndex: 1, lookupName: "to_num" },
         ],
       },
-      { backtrack: [nonDigitIdent], input: [digits], actions: [] },
+      { backtrack: [ident], input: [digits], actions: [] },
       { input: [digits], actions: [{ sequenceIndex: 0, lookupName: "to_num" }] },
     ],
   };
