@@ -470,8 +470,18 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         "";
       assert.match(jsonTagTitle, /ss01/i);
 
-      // Verify COV-R2: editing family name (debounced) + opening split download menu & clicking .ttf downloads fresh nameID 1
-      await page.locator("#family-name-input").fill("Acme Brand Mono");
+      // Verify 2-row Download CTA displays Chroma'd label + family name (non-renameable)
+      assert.equal(await page.locator("#family-name-input").count(), 0);
+      assert.match(
+        (await page.locator("#download-woff2-label").textContent()) ?? "",
+        /Download Chroma’d \.woff2/,
+      );
+      assert.equal(
+        (await page.locator("#download-family-label").textContent()) ?? "",
+        "Fira Code Chroma",
+      );
+
+      // Verify split download menu .ttf downloads fresh nameID 1 for active preset
       const dlTtfPromise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator("#download-menu-trigger").click();
       await page.locator("#download-ttf-btn").click();
@@ -480,16 +490,16 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       assert.ok(dlTtfPath);
       const dlTtfBytes = new Uint8Array(await readFile(dlTtfPath));
       assert.equal(
-        Buffer.from(dlTtfBytes).includes(Buffer.from("Acme Brand Mono", "utf16le")) ||
-          Buffer.from(dlTtfBytes).includes(Buffer.from("Acme Brand Mono", "latin1")) ||
+        Buffer.from(dlTtfBytes).includes(Buffer.from("Fira Code Chroma", "utf16le")) ||
+          Buffer.from(dlTtfBytes).includes(Buffer.from("Fira Code Chroma", "latin1")) ||
           Buffer.from(dlTtfBytes).includes(
-            Buffer.from(Array.from("Acme Brand Mono").flatMap((c) => [0, c.charCodeAt(0)])),
+            Buffer.from(Array.from("Fira Code Chroma").flatMap((c) => [0, c.charCodeAt(0)])),
           ),
         true,
-        "Deferred .ttf download must contain freshly edited family name",
+        "Downloaded .ttf must contain active preset family name",
       );
 
-      // Verify always-visible Usage CSS card keeps primary calt enabled, is highlighted by ChromaType itself, escapes quotes, and handles empty fallback
+      // Verify always-visible Usage CSS card keeps primary calt enabled and is highlighted by ChromaType itself
       assert.equal(await page.locator("#css-drawer").isVisible(), true);
       await page.waitForFunction(
         () => {
@@ -508,25 +518,6 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       assert.match(
         embedCssJson,
         /code\.lang-json \{[\s\S]*font-feature-settings: "calt" 0, "ss01" 1;/,
-      );
-      await page.locator("#family-name-input").fill("");
-      const embedCssEmpty = (await page.locator("#css-embed-code").textContent()) ?? "";
-      assert.ok(
-        embedCssEmpty.includes('font-family: "ChromaType Font";') &&
-          embedCssEmpty.includes('src: url("./chromatype-font.woff2") format("woff2");'),
-        `Cleared family name must consistently fall back:\n${embedCssEmpty}`,
-      );
-      await page.locator("#family-name-input").fill('My "Quoted" Font');
-      const embedCssQuoted = (await page.locator("#css-embed-code").textContent()) ?? "";
-      assert.ok(
-        embedCssQuoted.includes('font-family: "My \\"Quoted\\" Font";'),
-        `Expected escaped quotes in Embed CSS, got:\n${embedCssQuoted}`,
-      );
-      await page.locator("#family-name-input").fill("JetBrains Mono Chroma");
-      await page.waitForFunction(
-        () => document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
-        undefined,
-        { timeout: 10_000 },
       );
 
       // Switch preview back to TypeScript and test Tokyo Night preset + immediate concurrent Download .woff2

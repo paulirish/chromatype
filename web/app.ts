@@ -28,7 +28,7 @@ const MIN_FONT_SIZE = 11;
 const MAX_FONT_SIZE = 22;
 const COMPILE_FLASH_MS = 550;
 const IDLE_WOFF2_DELAY_MS = 280;
-const FAMILY_DEBOUNCE_MS = 120;
+const DOWNLOAD_CTA_DEFAULT_LABEL = "Download Chroma’d .woff2";
 
 const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
 
@@ -94,13 +94,10 @@ const SAMPLES: readonly CodeSample[] = [
       '@Injectable("http-client")',
       "export class ApiClient<T extends object> {",
       '  private readonly base = "https://api.example.com";',
-      "  public static retries: number = 3;",
       "  async fetchUser(id: number, flags = 0x1F) {",
       "    const max = 1_000, ratio = 3.14, ok = true;",
       "    const url = `${this.base}/users/${id}`;",
-      "    if (id <= 0 || Number.isNaN(flags)) {",
-      "      throw new RangeError('Bad id');",
-      "    }",
+      "    if (id <= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');",
       "    const res = await fetch(url);",
       "    return (await res.json()) as Promise<T>;",
       "  }",
@@ -122,7 +119,6 @@ interface AppState {
   activeIsProportionalOverride: boolean;
   pendingProportionalFile: { fileName: string; bytes: ArrayBuffer } | null;
   familyName: string;
-  familyTouched: boolean;
   languages: string[];
   activePreviewLang: string;
   themeId: string;
@@ -198,7 +194,8 @@ const dom = {
   editableHint: getEl("editable-hint", HTMLSpanElement),
   compileIndicator: getEl("compile-indicator", HTMLSpanElement),
   compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
-  familyNameInput: getEl("family-name-input", HTMLInputElement),
+  downloadWoff2Label: getEl("download-woff2-label", HTMLSpanElement),
+  downloadFamilyLabel: getEl("download-family-label", HTMLSpanElement),
   sizeSummary: getEl("size-summary", HTMLSpanElement),
   copyCssBtn: getEl("copy-css-btn", HTMLButtonElement),
   cssDrawer: getEl("css-drawer", HTMLDivElement),
@@ -222,7 +219,6 @@ const state: AppState = {
   activeIsProportionalOverride: false,
   pendingProportionalFile: null,
   familyName: FONT_PRESETS[0]?.defaultFamily ?? "Inconsolata Chroma",
-  familyTouched: false,
   languages: ["typescript"],
   activePreviewLang: "typescript",
   themeId: "default",
@@ -258,7 +254,6 @@ const presetFontCache = new Map<string, ArrayBuffer>();
 const loadedLabelFonts = new Set<string>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
-let compileDebounceTimer: number | null = null;
 let compileFlashTimer: number | null = null;
 let idleWoff2Timer: number | null = null;
 let dragDepth = 0;
@@ -367,14 +362,7 @@ function scheduleIdlePresetPreload(): void {
 }
 
 function isCompilePending(): boolean {
-  return compileDebounceTimer !== null || state.activeCompileId !== null;
-}
-
-function clearCompileDebounce(): void {
-  if (compileDebounceTimer !== null) {
-    window.clearTimeout(compileDebounceTimer);
-    compileDebounceTimer = null;
-  }
+  return state.activeCompileId !== null;
 }
 
 function clearIdleWoff2Timer(): void {
@@ -790,9 +778,10 @@ function toggleLanguageInPack(langId: string, add: boolean): void {
 }
 
 function renderSizeSummary(): void {
+  dom.downloadFamilyLabel.textContent = resolvedFamilyName();
   if (!state.lastTtf || !state.lastStats) {
     dom.sizeSummary.textContent = "";
-    dom.sizeSummary.title = "";
+    dom.downloadWoff2Btn.title = "";
     return;
   }
   const buildMs = Math.max(1, Math.round(state.lastStats.elapsedMs));
@@ -801,22 +790,22 @@ function renderSizeSummary(): void {
     if (state.baselineWoff2Bytes && state.baselineWoff2Bytes > 0) {
       const baseKb = Math.round(state.baselineWoff2Bytes / 1024);
       const deltaKb = Math.round((state.lastWoff2.byteLength - state.baselineWoff2Bytes) / 1024);
-      const visibleDelta = deltaKb <= 0 ? "~0 KB added" : `+${String(deltaKb)} KB`;
+      const visibleDelta = deltaKb <= 0 ? "~0 KB" : `+${String(deltaKb)} KB`;
       const exactDelta = deltaKb === 0 ? "±0 KB" : `${deltaKb > 0 ? "+" : ""}${String(deltaKb)} KB`;
-      dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2 (${visibleDelta})`;
+      dom.sizeSummary.textContent = `${String(outKb)} KB (${visibleDelta})`;
       const compressPart =
         state.lastWoff2CompressMs !== null
           ? ` · WOFF2 compressed in ${String(Math.round(state.lastWoff2CompressMs))} ms`
           : "";
-      dom.sizeSummary.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${exactDelta}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
+      dom.downloadWoff2Btn.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${exactDelta}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
       return;
     }
-    dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2`;
-    dom.sizeSummary.title = `OpenType tables built in ${String(buildMs)} ms`;
+    dom.sizeSummary.textContent = `${String(outKb)} KB`;
+    dom.downloadWoff2Btn.title = `OpenType tables built in ${String(buildMs)} ms`;
     return;
   }
-  dom.sizeSummary.textContent = "… WOFF2";
-  dom.sizeSummary.title = `Compressing WOFF2 from ${formatKb(state.lastTtf.byteLength)} TTF`;
+  dom.sizeSummary.textContent = "…";
+  dom.downloadWoff2Btn.title = `Compressing WOFF2 from ${formatKb(state.lastTtf.byteLength)} TTF`;
 }
 
 function renderEmbedCss(): void {
@@ -938,7 +927,6 @@ function buildPatchOptions(): PatchFontOptions {
 }
 
 function triggerCompile(): void {
-  clearCompileDebounce();
   clearIdleWoff2Timer();
   const id = state.nextRequestId;
   state.nextRequestId += 1;
@@ -960,14 +948,6 @@ function triggerCompile(): void {
   worker.postMessage(req);
 }
 
-function scheduleDebouncedCompile(delayMs: number): void {
-  clearCompileDebounce();
-  compileDebounceTimer = window.setTimeout(() => {
-    compileDebounceTimer = null;
-    triggerCompile();
-  }, delayMs);
-}
-
 interface PendingLoadMeta {
   presetId: string | null;
   fileName: string;
@@ -987,7 +967,6 @@ function loadFontBuffer(
     allowProportional?: boolean;
   },
 ): void {
-  clearCompileDebounce();
   clearIdleWoff2Timer();
 
   const id = state.nextRequestId;
@@ -1000,9 +979,9 @@ function loadFontBuffer(
   state.pendingWoff2BuildId = null;
 
   const isProportionalOverride = opts.allowProportional ?? false;
-  if (!state.familyTouched && opts.defaultFamily) {
+  if (opts.defaultFamily) {
     state.familyName = opts.defaultFamily;
-    dom.familyNameInput.value = state.familyName;
+    dom.downloadFamilyLabel.textContent = state.familyName;
   }
 
   dom.studioStage.dataset.buildState = "compiling";
@@ -1016,7 +995,7 @@ function loadFontBuffer(
     bytes: transferBytes,
     baselineWoff2Bytes: opts.baselineWoff2Bytes,
     options: {
-      familyName: opts.presetId === null && !state.familyTouched ? undefined : resolvedFamilyName(),
+      familyName: opts.presetId === null ? undefined : resolvedFamilyName(),
       languages: [...state.languages],
       theme: state.themeId,
       includeWoff2: false,
@@ -1057,10 +1036,8 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
   void registerPresetLabelFont(preset.id, cached);
   state.activePresetId = preset.id;
   state.activeIsProportionalOverride = false;
-  if (!state.familyTouched) {
-    state.familyName = preset.defaultFamily;
-    dom.familyNameInput.value = state.familyName;
-  }
+  state.familyName = preset.defaultFamily;
+  dom.downloadFamilyLabel.textContent = state.familyName;
   renderFontPresets(null);
   renderDropzoneState();
   loadFontBuffer(preset.fileName, cached, {
@@ -1112,7 +1089,7 @@ function requestWoff2Export(triggerDownload = true): void {
         }
       }
       dom.downloadWoff2Btn.disabled = true;
-      dom.downloadWoff2Btn.textContent = "Compressing…";
+      dom.downloadWoff2Label.textContent = "Compressing…";
     }
     return;
   }
@@ -1120,7 +1097,7 @@ function requestWoff2Export(triggerDownload = true): void {
   state.pendingWoff2BuildId = state.lastCompiledBuildId;
   if (triggerDownload) {
     dom.downloadWoff2Btn.disabled = true;
-    dom.downloadWoff2Btn.textContent = "Compressing…";
+    dom.downloadWoff2Label.textContent = "Compressing…";
   }
 
   const id = state.nextRequestId;
@@ -1188,9 +1165,9 @@ async function applyCompiledResult(
     state.activeFileName = loadMeta.fileName;
     state.activeFormat = msg.stats.inputFormat;
     state.activeIsProportionalOverride = loadMeta.allowProportional;
-    if (loadMeta.presetId === null && !state.familyTouched) {
+    if (loadMeta.presetId === null) {
       state.familyName = msg.stats.familyName;
-      dom.familyNameInput.value = state.familyName;
+      dom.downloadFamilyLabel.textContent = state.familyName;
     }
     renderFontPresets(null);
     renderDropzoneState();
@@ -1250,7 +1227,7 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
     woff2ExportMeta.delete(msg.id);
     state.pendingWoff2BuildId = null;
     dom.downloadWoff2Btn.disabled = false;
-    dom.downloadWoff2Btn.textContent = "Download .woff2";
+    dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
 
     const woff2Bytes = new Uint8Array(msg.woff2);
     if (meta && meta.buildId === state.lastCompiledBuildId && !isCompilePending()) {
@@ -1286,7 +1263,7 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
     if (woff2Meta) {
       state.pendingWoff2BuildId = null;
       dom.downloadWoff2Btn.disabled = false;
-      dom.downloadWoff2Btn.textContent = "Download .woff2";
+      dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
       if (woff2Meta.triggerDownload) {
         showDropzoneError(`WOFF2 compression failed: ${msg.message}`);
       }
@@ -1297,7 +1274,7 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
       state.activeCompileId = null;
       state.pendingWoff2AfterCompile = false;
       state.pendingTtfAfterCompile = false;
-      dom.downloadWoff2Btn.textContent = "Download .woff2";
+      dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
       dom.downloadTtfBtn.disabled = state.lastTtf === null;
       dom.downloadWoff2Btn.disabled = state.lastTtf === null;
       dom.downloadMenuTrigger.disabled = state.lastTtf === null;
@@ -1325,7 +1302,6 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
 async function handleUploadedFile(file: File): Promise<void> {
   hideDropzoneAlerts();
   const bytes = await file.arrayBuffer();
-  state.familyTouched = false;
   loadFontBuffer(file.name, bytes, { presetId: null });
 }
 
@@ -1369,7 +1345,6 @@ function wireEvents(): void {
       return;
     }
     hideDropzoneAlerts();
-    state.familyTouched = false;
     loadFontBuffer(pending.fileName, pending.bytes, {
       presetId: null,
       allowProportional: true,
@@ -1443,14 +1418,6 @@ function wireEvents(): void {
     dom.editableHint.dataset.faded = "true";
   });
 
-  // Inline output family name
-  dom.familyNameInput.addEventListener("input", () => {
-    state.familyName = dom.familyNameInput.value;
-    state.familyTouched = true;
-    renderEmbedCss();
-    scheduleDebouncedCompile(FAMILY_DEBOUNCE_MS);
-  });
-
   // Copy CSS (with plain-HTTP fallback when navigator.clipboard is unavailable)
   const copyTextToClipboard = async (text: string): Promise<boolean> => {
     if (navigator.clipboard?.writeText) {
@@ -1504,17 +1471,10 @@ function wireEvents(): void {
 
   const triggerWoff2DownloadClick = (): void => {
     closeDownloadMenu();
-    if (compileDebounceTimer !== null) {
-      state.pendingWoff2AfterCompile = true;
-      dom.downloadWoff2Btn.disabled = true;
-      dom.downloadWoff2Btn.textContent = "Compressing…";
-      triggerCompile();
-      return;
-    }
     if (state.activeCompileId !== null) {
       state.pendingWoff2AfterCompile = true;
       dom.downloadWoff2Btn.disabled = true;
-      dom.downloadWoff2Btn.textContent = "Compressing…";
+      dom.downloadWoff2Label.textContent = "Compressing…";
       return;
     }
     requestWoff2Export();
@@ -1525,11 +1485,6 @@ function wireEvents(): void {
 
   dom.downloadTtfBtn.addEventListener("click", () => {
     closeDownloadMenu();
-    if (compileDebounceTimer !== null) {
-      state.pendingTtfAfterCompile = true;
-      triggerCompile();
-      return;
-    }
     if (state.activeCompileId !== null) {
       state.pendingTtfAfterCompile = true;
       return;

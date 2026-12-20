@@ -254,23 +254,6 @@
         <!-- Docked Output Bar -->
         <div class="output-bar">
           <div class="output-meta">
-            <label
-              class="family-edit-wrap"
-              for="family-name-input"
-              title="Rename output font family"
-            >
-              <span class="family-edit-icon" aria-hidden="true">✎</span>
-              <input
-                id="family-name-input"
-                class="family-inline-input"
-                type="text"
-                value="Inconsolata Chroma"
-                maxlength="64"
-                spellcheck="false"
-                aria-label="Output font family name"
-              />
-            </label>
-            <span id="size-summary" class="size-summary"></span>
             <span
               id="compile-indicator"
               class="compile-indicator"
@@ -287,15 +270,19 @@
               <button
                 id="download-woff2-btn"
                 type="button"
-                class="btn btn-primary btn-sm split-btn-main"
+                class="btn btn-primary split-btn-main dl-cta-btn"
                 disabled
               >
-                Download .woff2
+                <span class="dl-cta-row-primary">
+                  <span id="download-woff2-label">Download Chroma’d .woff2</span>
+                  <span id="size-summary" class="dl-size-meta"></span>
+                </span>
+                <span id="download-family-label" class="dl-cta-row-family">Inconsolata Chroma</span>
               </button>
               <button
                 id="download-menu-trigger"
                 type="button"
-                class="btn btn-primary btn-sm split-btn-caret"
+                class="btn btn-primary split-btn-caret"
                 aria-label="More download formats"
                 aria-haspopup="menu"
                 aria-expanded="false"
@@ -347,26 +334,11 @@
               <table class="compat-table">
                 <tbody>
                   <tr>
-                    <th scope="row">Chrome / Edge 101+</th>
+                    <th scope="row">Web browsers</th>
                     <td class="compat-yes">Full</td>
                     <td class="compat-note">
-                      <code>COLR</code> v0, <code>font-palette</code>, live
-                      <code>&lt;textarea&gt;</code>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Firefox 107+</th>
-                    <td class="compat-yes">Full</td>
-                    <td class="compat-note">
-                      DOM <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, and
-                      <code>&lt;textarea&gt;</code>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Safari 15.4+</th>
-                    <td class="compat-yes">Full</td>
-                    <td class="compat-note">
-                      CoreText <code>COLR</code> v0 + <code>font-palette</code>
+                      Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
+                      <code>font-palette</code>)
                     </td>
                   </tr>
                   <tr>
