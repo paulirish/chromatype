@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Bake zero-JavaScript syntax highlighting directly into any monospace TrueType or WOFF2 font using OpenType COLR/CPAL and GSUB."
+    />
+    <title>ts-font — OpenType Syntax Highlighting Font Studio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Ctext x='5' y='22' font-family='monospace' font-size='18' font-weight='700' fill='%23ff7b72'%3Ets%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-brand">
+        <h1 class="wordmark">ts-font</h1>
+        <p class="tagline">Zero-JS syntax highlighting baked into any monospace font</p>
+      </div>
+      <div class="header-actions">
+        <div class="segmented" role="group" aria-label="Interface theme">
+          <button type="button" class="seg-btn" data-ui-theme="auto" aria-pressed="true">
+            Auto
+          </button>
+          <button type="button" class="seg-btn" data-ui-theme="light" aria-pressed="false">
+            Light
+          </button>
+          <button type="button" class="seg-btn" data-ui-theme="dark" aria-pressed="false">
+            Dark
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="studio-shell">
+      <main class="stage-column">
+        <section class="stage-card" aria-label="Live OpenType font specimen">
+          <div class="stage-toolbar">
+            <div class="stage-toolbar-left">
+              <div
+                id="stage-lang-tabs"
+                class="lang-tabs"
+                role="tablist"
+                aria-label="Preview language"
+              ></div>
+              <code id="active-feature-readout" class="feature-readout"
+                >font-feature-settings: "calt" 1</code
+              >
+            </div>
+            <div class="stage-toolbar-right">
+              <span class="compile-indicator" aria-live="polite">
+                <span
+                  id="compile-dot"
+                  class="status-dot"
+                  data-state="idle"
+                  aria-hidden="true"
+                ></span>
+                <output id="compile-status" class="compile-status">Loading demo…</output>
+              </span>
+              <div class="segmented" role="group" aria-label="Specimen view mode">
+                <button
+                  type="button"
+                  class="seg-btn seg-split"
+                  data-view-mode="split"
+                  aria-pressed="true"
+                >
+                  Split
+                </button>
+                <button type="button" class="seg-btn" data-view-mode="dark" aria-pressed="false">
+                  Dark
+                </button>
+                <button type="button" class="seg-btn" data-view-mode="light" aria-pressed="false">
+                  Light
+                </button>
+              </div>
+              <div class="size-stepper" role="group" aria-label="Specimen font size">
+                <button
+                  type="button"
+                  id="size-dec"
+                  class="icon-btn"
+                  aria-label="Decrease code font size"
+                >
+                  −
+                </button>
+                <span id="size-value" class="size-value">13</span>
+                <button
+                  type="button"
+                  id="size-inc"
+                  class="icon-btn"
+                  aria-label="Increase code font size"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="stage-panes" class="stage-panes" data-mode="split">
+            <div class="preview-pane preview-pane--dark" data-pane="dark">
+              <div class="pane-header">
+                <span>Dark · <code>#0d1117</code></span>
+                <span class="pane-meta"><code>font-palette: dark</code></span>
+              </div>
+              <textarea
+                id="editor-dark"
+                class="specimen-editor"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                aria-label="Editable live code specimen (dark palette)"
+                placeholder="Type code here to test live OpenType GSUB highlighting…"
+              ></textarea>
+            </div>
+
+            <div class="preview-pane preview-pane--light" data-pane="light">
+              <div class="pane-header">
+                <span>Light · <code>#ffffff</code></span>
+                <span class="pane-meta"><code>font-palette: light</code></span>
+              </div>
+              <textarea
+                id="editor-light"
+                class="specimen-editor"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                aria-label="Editable live code specimen (light palette)"
+                placeholder="Type code here to test live OpenType GSUB highlighting…"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="stage-footer">
+            <div class="sample-controls">
+              <label for="sample-select" class="sample-label">Sample:</label>
+              <select id="sample-select" class="sample-select">
+                <option value="trace-cafe">trace.cafe postMessage</option>
+                <option value="ts-showcase">TypeScript Classes &amp; Async</option>
+                <option value="ts-edge-cases">Strings, Numbers &amp; Generics</option>
+              </select>
+              <button type="button" id="reset-sample-btn" class="link-btn" hidden>
+                Reset sample
+              </button>
+            </div>
+            <p class="stage-hint">
+              Native <code>&lt;textarea&gt;</code> · Zero JS tokenizer · Type anywhere to test live
+              GSUB
+            </p>
+          </div>
+        </section>
+
+        <section class="embed-card" aria-label="Copyable CSS integration snippet">
+          <div class="embed-header">
+            <h2 class="section-title">
+              Embed CSS (<code>@font-face</code> + <code>prefers-color-scheme</code>)
+            </h2>
+            <span class="copy-wrap">
+              <button
+                type="button"
+                id="copy-css-btn"
+                class="btn-secondary btn-sm copy-button"
+                command="--copy"
+                commandfor="css-embed-code"
+              >
+                Copy CSS
+              </button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+          <pre class="embed-pre" tabindex="0"><code id="css-embed-code"></code></pre>
+        </section>
+      </main>
+
+      <aside class="studio-rail" aria-label="Font configuration and export">
+        <section class="rail-section">
+          <div class="section-head">
+            <h2 class="section-title">Font Source</h2>
+            <span id="font-format-pill" class="mono-meta">Bundled Demo</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" data-state="idle">
+            <input
+              id="font-file-input"
+              type="file"
+              accept=".ttf,.woff2,font/ttf,font/woff2"
+              class="visually-hidden"
+            />
+            <div class="dropzone-primary">
+              <p id="dropzone-headline" class="dropzone-headline">
+                Drop any .ttf or .woff2 font here
+              </p>
+              <p id="dropzone-subline" class="dropzone-subline">
+                Loading bundled JetBrains Mono demo…
+              </p>
+            </div>
+            <div class="dropzone-actions">
+              <button type="button" id="choose-font-btn" class="btn-primary">
+                Choose font file
+              </button>
+              <button type="button" id="reset-demo-btn" class="link-btn" hidden>
+                Reset to demo
+              </button>
+            </div>
+            <div id="dropzone-error" class="dropzone-error" role="alert" hidden>
+              <p id="dropzone-error-text"></p>
+              <button type="button" id="dismiss-error-btn" class="link-btn">Dismiss</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <label for="family-name-input" class="section-title field-label"
+            >Output Family Name</label
+          >
+          <input
+            id="family-name-input"
+            type="text"
+            class="text-input"
+            value="JetBrains Mono TS"
+            maxlength="63"
+            spellcheck="false"
+          />
+        </section>
+
+        <fieldset class="rail-section rail-fieldset">
+          <legend class="section-head">
+            <span class="section-title">Languages to Pack</span>
+            <output id="lang-pack-summary" class="mono-meta">1 active · calt</output>
+          </legend>
+          <div class="lang-checklist">
+            <label
+              class="lang-item lang-item--locked"
+              title="Primary language bound to OpenType calt"
+            >
+              <input type="checkbox" checked disabled data-lang-id="typescript" />
+              <span class="lang-name">TypeScript / JS</span>
+              <code class="lang-tag">calt</code>
+            </label>
+            <label class="lang-item">
+              <input type="checkbox" id="lang-json-checkbox" data-lang-id="json" />
+              <span class="lang-name">JSON</span>
+              <code class="lang-tag">ss01</code>
+            </label>
+            <label class="lang-item lang-item--soon">
+              <input type="checkbox" disabled />
+              <span class="lang-name">CSS</span>
+              <code class="lang-tag">ss02 · Soon</code>
+            </label>
+            <label class="lang-item lang-item--soon">
+              <input type="checkbox" disabled />
+              <span class="lang-name">Python</span>
+              <code class="lang-tag">ss03 · Soon</code>
+            </label>
+            <label class="lang-item lang-item--soon">
+              <input type="checkbox" disabled />
+              <span class="lang-name">SQL</span>
+              <code class="lang-tag">ss04 · Soon</code>
+            </label>
+            <label class="lang-item lang-item--soon">
+              <input type="checkbox" disabled />
+              <span class="lang-name">HTML</span>
+              <code class="lang-tag">ss05 · Soon</code>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="rail-section rail-fieldset">
+          <legend class="section-head">
+            <span class="section-title">CPAL v1 Palette Studio</span>
+            <button type="button" id="reset-palette-btn" class="link-btn" hidden>
+              Reset preset
+            </button>
+          </legend>
+
+          <div
+            id="preset-bar"
+            class="segmented segmented-full"
+            role="group"
+            aria-label="Color theme presets"
+          >
+            <button type="button" class="seg-btn" data-preset="default" aria-pressed="true">
+              Default
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-preset="github-high-contrast"
+              aria-pressed="false"
+            >
+              High Contrast
+            </button>
+            <button type="button" class="seg-btn" data-preset="owl" aria-pressed="false">
+              Night / Light Owl
+            </button>
+          </div>
+
+          <div class="polarity-tabs" role="tablist" aria-label="Edit palette polarity">
+            <button
+              type="button"
+              id="tab-dark-palette"
+              class="polarity-tab"
+              role="tab"
+              aria-selected="true"
+              data-polarity="dark"
+            >
+              <span>Dark <code>#0d1117</code></span>
+              <span id="dark-aa-summary" class="aa-summary">8/8 AA</span>
+            </button>
+            <button
+              type="button"
+              id="tab-light-palette"
+              class="polarity-tab"
+              role="tab"
+              aria-selected="false"
+              data-polarity="light"
+            >
+              <span>Light <code>#ffffff</code></span>
+              <span id="light-aa-summary" class="aa-summary">8/8 AA</span>
+            </button>
+          </div>
+
+          <div id="palette-rows" class="palette-rows"></div>
+        </fieldset>
+
+        <section class="rail-section export-section" aria-label="Download patched font">
+          <div class="export-buttons">
+            <button type="button" id="download-woff2-btn" class="btn-primary btn-download" disabled>
+              Download .woff2
+            </button>
+            <button type="button" id="download-ttf-btn" class="btn-secondary" disabled>.ttf</button>
+          </div>
+          <output id="export-telemetry" class="export-telemetry">Compiling demo font…</output>
+        </section>
+      </aside>
+    </div>
+
+    <div id="drag-overlay" class="drag-overlay" aria-hidden="true" hidden>
+      <div class="drag-overlay-frame">
+        <p class="drag-overlay-title">Drop .ttf or .woff2 to patch locally</p>
+        <p class="drag-overlay-sub">
+          Runs 100% client-side in a Web Worker · Your font never leaves this browser
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
