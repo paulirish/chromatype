@@ -1,3 +1,15 @@
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer reset, tokens, base, layout, components, utilities;
 
 @layer reset {
@@ -564,12 +576,70 @@
     border-block-end: 1px solid var(--border-hairline);
   }
 
-  .toolbar-left,
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
   .toolbar-right {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  #stage-lang-tabs {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: inline proximity;
+    scroll-padding-inline: 1.5rem;
+    --fade-size: 1.75rem;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation:
+      reveal-fade-start linear both,
+      hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 var(--fade-size),
+      calc(100% - var(--fade-size)) 100%;
+  }
+
+  #stage-lang-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #stage-lang-tabs .seg-btn {
+    flex: none;
+    scroll-snap-align: start;
+    position: relative;
+  }
+
+  #stage-lang-tabs .seg-btn[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.35rem;
+    inset-block-end: 0;
+    border-block-end: 2px solid var(--accent);
+    border-radius: 1px;
+  }
+
+  @keyframes reveal-fade-start {
+    to {
+      --fade-start: var(--fade-size);
+    }
+  }
+
+  @keyframes hide-fade-end {
+    from {
+      --fade-end: var(--fade-size);
+    }
   }
 
   .compile-indicator {

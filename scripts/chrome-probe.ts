@@ -326,12 +326,14 @@ export async function runCanvasColorProbe(options: {
   darkPalette?: PaletteColors;
   lightPalette?: PaletteColors;
   spans?: readonly CanvasProbeSpan[];
+  fontFeatureSettings?: string;
 }): Promise<CanvasProbeResult> {
   const { page, fontBytes, fontFamily } = options;
   const preset = getThemePreset("default");
   const darkPalette = options.darkPalette ?? preset.dark;
   const lightPalette = options.lightPalette ?? preset.light;
   const spans = options.spans ?? CANONICAL_PROBE_SPANS;
+  const fontFeatureSettings = options.fontFeatureSettings ?? '"calt" 1';
   const uniqueLines = [...new Set(spans.map((s) => s.line))];
 
   const consoleErrors: string[] = [];
@@ -361,7 +363,7 @@ export async function runCanvasColorProbe(options: {
     font-family: "${fontFamily}", monospace;
     font-size: 26px;
     line-height: 46px;
-    font-feature-settings: "calt" 1;
+    font-feature-settings: ${fontFeatureSettings};
     white-space: pre;
     overflow: hidden;
   }
@@ -381,7 +383,7 @@ export async function runCanvasColorProbe(options: {
     await page.setContent(html, { waitUntil: "load" });
 
     const metrics = await page.evaluate(
-      async ({ b64, family, lines }) => {
+      async ({ b64, family, lines, featureSettings }) => {
         const binary = atob(b64);
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i += 1) {
@@ -424,7 +426,7 @@ export async function runCanvasColorProbe(options: {
         document.body.append(probeEl);
         probeEl.style.fontFeatureSettings = '"calt" 0';
         const wOff = probeEl.getBoundingClientRect().width;
-        probeEl.style.fontFeatureSettings = '"calt" 1';
+        probeEl.style.fontFeatureSettings = featureSettings;
         const wOn = probeEl.getBoundingClientRect().width;
         const domCellWidth = wOn / testLine.length;
 
@@ -437,7 +439,12 @@ export async function runCanvasColorProbe(options: {
           widthDriftPx: Math.max(canvasDrift, Math.abs(wOn - wOff)),
         };
       },
-      { b64: base64Font, family: fontFamily, lines: uniqueLines },
+      {
+        b64: base64Font,
+        family: fontFamily,
+        lines: uniqueLines,
+        featureSettings: fontFeatureSettings,
+      },
     );
 
     const darkShot = await page.locator("#probe-dark").screenshot({ type: "png" });

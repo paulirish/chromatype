@@ -466,34 +466,56 @@ export function normalizeTransientPairs(
   ]);
 }
 
-export interface CallLookaheadLookupOptions {
+export interface CallCascadeLookupOptions {
   atlas: GlyphAtlas;
-  name: string;
-  identStartChars: string;
+  prefix: string;
   identChars: string;
   targetLookup?: string;
-  maxLen?: number;
+  targetBucket?: ColoredBucket;
+  passes?: number;
+  chunkSize?: number;
 }
 
-export function buildCallLookaheadLookup(options: CallLookaheadLookupOptions): GsubLookupSpec {
-  const { atlas, name, identStartChars, identChars, targetLookup = "to_fn", maxLen = 24 } = options;
-  const identStart = atlas.charsGids(identStartChars);
+/**
+ * Highlight function/call identifiers before `(` via a chunked right-to-left cascade
+ * (default 5 passes x 8 chars = up to 40 chars) without split-coloring long identifiers.
+ * Must run after numeric literal highlighting so standalone digits before `(` are already `.num`.
+ */
+export function buildCallCascadeLookups(options: CallCascadeLookupOptions): {
+  lookups: GsubLookupSpec[];
+  names: string[];
+} {
+  const {
+    atlas,
+    prefix,
+    identChars,
+    targetLookup = "to_fn",
+    targetBucket = "fn",
+    passes = 5,
+    chunkSize = 8,
+  } = options;
   const ident = atlas.charsGids(identChars);
+  const coloredIdent = atlas.charsGids(identChars, targetBucket);
   const parenLeft: GlyphSet = [atlas.charGid("(")];
-  const rules: ChainRuleSpec[] = [];
+  const lookups: GsubLookupSpec[] = [];
+  const names: string[] = [];
 
-  for (let len = maxLen; len >= 1; len -= 1) {
-    const input: GlyphSet[] = [identStart];
-    for (let k = 1; k < len; k += 1) {
-      input.push(ident);
+  for (let pass = 1; pass <= passes; pass += 1) {
+    const lookahead = pass === 1 ? parenLeft : coloredIdent;
+    const rules: ChainRuleSpec[] = [];
+    for (let len = chunkSize; len >= 1; len -= 1) {
+      const input: GlyphSet[] = Array.from({ length: len }, () => ident);
+      rules.push({
+        input,
+        lookahead: [lookahead],
+        actions: input.map((_, idx) => ({ sequenceIndex: idx, lookupName: targetLookup })),
+      });
     }
-    rules.push({
-      input,
-      lookahead: [parenLeft],
-      actions: input.map((_, idx) => ({ sequenceIndex: idx, lookupName: targetLookup })),
-    });
+    const name = `${prefix}_${pass}`;
+    lookups.push({ kind: "chain", name, rules });
+    names.push(name);
   }
-  return { kind: "chain", name, rules };
+  return { lookups, names };
 }
 
 export interface LanguageGrammar {

@@ -253,7 +253,7 @@ function buildBashNumberLookups(atlas: GlyphAtlas): { lookups: GsubLookupSpec[];
   const period: GlyphSet = [atlas.charGid(".")];
 
   const nonNumBefore: GlyphSet = [
-    ...atlas.charsGids(`${BASH_VAR_IDENT_START}$/`),
+    ...atlas.charsGids(`${BASH_VAR_IDENT_CHARS}$/`),
     atlas.charVariant("{", "op"),
   ];
 
