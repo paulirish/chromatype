@@ -1,0 +1,132 @@
+{
+  "fonts": [
+    {
+      "id": "jetbrains-mono-regular",
+      "name": "JetBrains Mono Regular (Bundled)",
+      "kind": "static-ttf",
+      "localPath": "fonts/JetBrainsMono-Regular.ttf"
+    },
+    {
+      "id": "dejavu-sans-mono-book",
+      "name": "DejaVu Sans Mono Book (Compressed hmtx)",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+    },
+    {
+      "id": "dejavu-sans-mono-bold",
+      "name": "DejaVu Sans Mono Bold",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
+    },
+    {
+      "id": "dejavu-sans-mono-oblique",
+      "name": "DejaVu Sans Mono Oblique",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf"
+    },
+    {
+      "id": "liberation-mono-regular",
+      "name": "Liberation Mono Regular",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+    },
+    {
+      "id": "liberation-mono-bold",
+      "name": "Liberation Mono Bold",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"
+    },
+    {
+      "id": "liberation-mono-italic",
+      "name": "Liberation Mono Italic",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/liberation/LiberationMono-Italic.ttf"
+    },
+    {
+      "id": "noto-mono-regular",
+      "name": "Noto Mono Regular",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/noto/NotoMono-Regular.ttf"
+    },
+    {
+      "id": "courier-new-regular",
+      "name": "Courier New Regular",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/msttcorefonts/Courier_New.ttf"
+    },
+    {
+      "id": "andale-mono",
+      "name": "Andale Mono Regular",
+      "kind": "static-ttf",
+      "localPath": "/usr/share/fonts/truetype/msttcorefonts/Andale_Mono.ttf"
+    },
+    {
+      "id": "jetbrains-mono-variable",
+      "name": "JetBrains Mono Variable (gvar)",
+      "kind": "variable-ttf",
+      "cacheFile": "JetBrainsMono-Variable.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
+    },
+    {
+      "id": "roboto-mono-variable",
+      "name": "Roboto Mono Variable (gvar)",
+      "kind": "variable-ttf",
+      "cacheFile": "RobotoMono-Variable.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf"
+    },
+    {
+      "id": "fira-code-variable",
+      "name": "Fira Code Variable (gvar + ligatures)",
+      "kind": "variable-ttf",
+      "cacheFile": "FiraCode-Variable.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firacode/FiraCode%5Bwght%5D.ttf"
+    },
+    {
+      "id": "inconsolata-variable",
+      "name": "Inconsolata Variable (gvar 2-axis)",
+      "kind": "variable-ttf",
+      "cacheFile": "Inconsolata-Variable.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+      "id": "ibm-plex-mono-regular",
+      "name": "IBM Plex Mono Regular",
+      "kind": "static-ttf",
+      "cacheFile": "IBMPlexMono-Regular.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf"
+    },
+    {
+      "id": "source-code-pro-variable",
+      "name": "Source Code Pro Variable (gvar)",
+      "kind": "variable-ttf",
+      "cacheFile": "SourceCodePro-Variable.ttf",
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf"
+    },
+    {
+      "id": "jetbrains-mono-woff2",
+      "name": "JetBrains Mono WOFF2 (post v3.0)",
+      "kind": "woff2",
+      "localPath": "dist/ts-font.woff2"
+    }
+  ],
+  "negativeFixtures": [
+    {
+      "id": "inconsolata-cff-otf",
+      "name": "Inconsolata CFF (.otf)",
+      "localPath": "/usr/share/fonts/truetype/inconsolata/Inconsolata.otf",
+      "expectedErrorPattern": "CFF \\(\\.otf\\) outlines are not supported"
+    },
+    {
+      "id": "dejavu-sans-proportional",
+      "name": "DejaVu Sans (Proportional)",
+      "localPath": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+      "expectedErrorPattern": "not monospaced"
+    },
+    {
+      "id": "noto-color-emoji",
+      "name": "Noto Color Emoji (Emoji/Icon)",
+      "localPath": "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+      "expectedErrorPattern": "icon/symbol|neither TrueType|missing required ASCII"
+    }
+  ]
+}
