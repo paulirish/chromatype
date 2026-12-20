@@ -30,9 +30,11 @@ Roadmap, completed milestones, and open engineering tracks for **ChromaType** (`
 ## Active & Planned Roadmap
 
 ### Phase 4: Ship-Readiness & Cross-Browser Verification (In Progress)
-- [ ] **Cross-Browser E2E (Firefox & WebKit / Safari)**:
-  - Verify `COLR` v0, `CPAL` v1 `font-palette: dark | light`, live `<textarea>` keystroke shaping, and the `site/` Web Worker flow in Playwright Firefox and WebKit.
-  - Fold Firefox/WebKit checks into an automated cross-browser test script (and document any engine quirks).
+- [x] **Cross-Browser Verification — Firefox (146 & 155)**:
+  - Verified clean OTS decode, `11/11` exact RGB matches (`dist: 0`) on DOM `<pre>`/`<textarea>` in both `font-palette: dark` and `font-palette: light`, live keystroke-by-keystroke `<textarea>` transitions (`0px` width drift), and `site/` Web Worker compile (`39 ms`) + `.woff2` download.
+  - Quirk noted: Firefox Canvas 2D ignores CSS `font-palette: light` (falls back to CPAL Palette 0), so cross-browser pixel probes should target DOM `<pre>` rather than `<canvas>`.
+- [ ] **Cross-Browser Verification — Safari / WebKit (CoreText)**:
+  - Linux Playwright WebKit builds (`webkit-2359` and older) fail to launch on this host due to `libicu76`/`libxml2.so.2` vs installed `libicu78`/`libxml2-16`; verify on macOS Safari (real CoreText) or in CI Ubuntu/macOS runner.
 - [x] **GitHub Actions CI & Dependabot**:
   - Add `.github/workflows/ci.yml` (`preflight` + `benchmark`, pinned SHAs, `zizmor`-audited) and `.github/dependabot.yml`.
 - [ ] **Static Site Deploy & npm Release**:
