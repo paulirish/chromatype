@@ -33,8 +33,8 @@ Roadmap, completed milestones, and open engineering tracks for **ChromaType** (`
 - [x] **Cross-Browser Verification — Firefox (146 & 155)**:
   - Verified clean OTS decode, `11/11` exact RGB matches (`dist: 0`) on DOM `<pre>`/`<textarea>` in both `font-palette: dark` and `font-palette: light`, live keystroke-by-keystroke `<textarea>` transitions (`0px` width drift), and `site/` Web Worker compile (`39 ms`) + `.woff2` download.
   - Quirk noted: Firefox Canvas 2D ignores CSS `font-palette: light` (falls back to CPAL Palette 0), so cross-browser pixel probes should target DOM `<pre>` rather than `<canvas>`.
-- [ ] **Cross-Browser Verification — Safari / WebKit (CoreText)**:
-  - Linux Playwright WebKit builds (`webkit-2359` and older) fail to launch on this host due to `libicu76`/`libxml2.so.2` vs installed `libicu78`/`libxml2-16`; verify on macOS Safari (real CoreText) or in CI Ubuntu/macOS runner.
+- [x] **Cross-Browser Verification — Safari / WebKit (CoreText)**:
+  - Verified on macOS Playwright WebKit 27.2 (`webkit-2413`, real CoreText): all 7 packed languages (`calt` + `ss01`–`ss06`) passed Dark + Light RGB probes (`dist = 0`, `0px`–`0.0001px` drift), `Inconsolata-Variable.ttf` at `wdth=75, wght=700` hit `0px` drift, live `<textarea>` keystroke shaping hit `0.0000px` drift (`dist = 0`), and `site/` Web Studio built in `12 ms` with `0` errors.
 - [x] **GitHub Actions CI & Dependabot**:
   - Add `.github/workflows/ci.yml` (`preflight` + `benchmark`, pinned SHAs, `zizmor`-audited) and `.github/dependabot.yml`.
 - [ ] **Static Site Deploy & npm Release**:
