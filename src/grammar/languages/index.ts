@@ -1,8 +1,15 @@
 import type { LanguageGrammar } from "../ir.ts";
+import { HTML_GRAMMAR } from "./html.ts";
 import { JSON_GRAMMAR } from "./json.ts";
+import { PYTHON_GRAMMAR } from "./python.ts";
 import { TYPESCRIPT_GRAMMAR } from "./typescript.ts";
 
-export const LANGUAGES: readonly LanguageGrammar[] = [TYPESCRIPT_GRAMMAR, JSON_GRAMMAR];
+export const LANGUAGES: readonly LanguageGrammar[] = [
+  TYPESCRIPT_GRAMMAR,
+  JSON_GRAMMAR,
+  HTML_GRAMMAR,
+  PYTHON_GRAMMAR,
+];
 
 const LANGUAGE_MAP = new Map<string, LanguageGrammar>(LANGUAGES.map((lang) => [lang.id, lang]));
 

@@ -455,6 +455,47 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
   return { lookups, lookupNames };
 }
 
+export function normalizeTransientPairs(
+  atlas: GlyphAtlas,
+  suffix: string,
+  bucket: ColoredBucket,
+): [number, number][] {
+  return atlas.lexAllGids.map((base): [number, number] => [
+    atlas.variantGid(base, suffix),
+    base === 0 ? 0 : atlas.variantGid(base, bucket),
+  ]);
+}
+
+export interface CallLookaheadLookupOptions {
+  atlas: GlyphAtlas;
+  name: string;
+  identStartChars: string;
+  identChars: string;
+  targetLookup?: string;
+  maxLen?: number;
+}
+
+export function buildCallLookaheadLookup(options: CallLookaheadLookupOptions): GsubLookupSpec {
+  const { atlas, name, identStartChars, identChars, targetLookup = "to_fn", maxLen = 24 } = options;
+  const identStart = atlas.charsGids(identStartChars);
+  const ident = atlas.charsGids(identChars);
+  const parenLeft: GlyphSet = [atlas.charGid("(")];
+  const rules: ChainRuleSpec[] = [];
+
+  for (let len = maxLen; len >= 1; len -= 1) {
+    const input: GlyphSet[] = [identStart];
+    for (let k = 1; k < len; k += 1) {
+      input.push(ident);
+    }
+    rules.push({
+      input,
+      lookahead: [parenLeft],
+      actions: input.map((_, idx) => ({ sequenceIndex: idx, lookupName: targetLookup })),
+    });
+  }
+  return { kind: "chain", name, rules };
+}
+
 export interface LanguageGrammar {
   readonly id: string;
   readonly name: string;
