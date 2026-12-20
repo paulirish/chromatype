@@ -21,7 +21,9 @@
             <span class="brand-bar bar-fn"></span>
           </span>
           <span class="wordmark">ChromaType</span>
-          <span class="tagline">Bake zero-JS syntax highlighting into any monospace font</span>
+          <span class="tagline"
+            >Zero-JS syntax highlighting for the web — baked into any monospace font</span
+          >
         </div>
         <div class="header-links">
           <a
@@ -311,20 +313,23 @@
                     <td class="compat-note"><code>COLR</code> v0 + <code>font-palette</code></td>
                   </tr>
                   <tr>
-                    <th scope="row">Keynote / Office</th>
-                    <td class="compat-part">Partial</td>
-                    <td class="compat-note">Palette 0 (Dark) via <code>calt</code></td>
+                    <th scope="row">Keynote / Slides</th>
+                    <td class="compat-part">Dark only</td>
+                    <td class="compat-note">
+                      Installed <code>.ttf</code> uses <code>calt</code> + Palette 0
+                    </td>
                   </tr>
                   <tr>
-                    <th scope="row">Terminals</th>
-                    <td class="compat-no">Spotty</td>
-                    <td class="compat-note">WezTerm / WinTerm only; mostly monochrome</td>
+                    <th scope="row">Terminals / IDEs</th>
+                    <td class="compat-no">Not ideal</td>
+                    <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
                   </tr>
                 </tbody>
               </table>
               <p class="compat-footnote">
-                Built for web pages (<code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>,
-                <code>&lt;textarea&gt;</code> with zero JS) — not terminal emulators.
+                Built for the web (<code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>,
+                <code>&lt;textarea&gt;</code> with zero JS) — great for dark Keynote slides too, not
+                terminal emulators.
               </p>
             </div>
           </section>
