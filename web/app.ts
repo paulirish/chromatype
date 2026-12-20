@@ -29,7 +29,7 @@ const COMPILE_FLASH_MS = 550;
 const IDLE_WOFF2_DELAY_MS = 280;
 const FAMILY_DEBOUNCE_MS = 120;
 
-const SWATCH_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn", "type", "num", "cmt"];
+const SWATCH_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn", "type", "num"];
 
 const FONT_PRESETS: readonly FontPreset[] = [
   {
@@ -174,6 +174,7 @@ const dom = {
   resetSampleBtn: getEl("reset-sample-btn", HTMLButtonElement),
   compileIndicator: getEl("compile-indicator", HTMLSpanElement),
   compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
+  viewSelect: getEl("view-select", HTMLSelectElement),
   sizeDecBtn: getEl("size-dec-btn", HTMLButtonElement),
   sizeIncBtn: getEl("size-inc-btn", HTMLButtonElement),
   sizeReadout: getEl("size-readout", HTMLSpanElement),
@@ -189,6 +190,9 @@ const dom = {
   cssEmbedCode: getEl("css-embed-code", HTMLElement),
   downloadTtfBtn: getEl("download-ttf-btn", HTMLButtonElement),
   downloadWoff2Btn: getEl("download-woff2-btn", HTMLButtonElement),
+  downloadWoff2Item: getEl("download-woff2-item", HTMLButtonElement),
+  downloadMenuTrigger: getEl("download-menu-trigger", HTMLButtonElement),
+  downloadMenu: getEl("download-menu", HTMLDivElement),
   dragOverlay: getEl("drag-overlay", HTMLDivElement),
 };
 
@@ -289,7 +293,7 @@ function showCompilingIndicator(): void {
   clearCompileFlashTimer();
   dom.compileIndicator.dataset.state = "compiling";
   dom.compileIndicator.dataset.flash = "false";
-  dom.compileIndicatorText.textContent = "Rebuilding font…";
+  dom.compileIndicatorText.textContent = "Rebuilding…";
 }
 
 function showCompiledIndicator(elapsedMs: number): void {
@@ -450,18 +454,18 @@ function renderThemeGrid(): void {
     label.className = "tile-label";
     label.textContent = preset.name;
 
-    const swatches = document.createElement("span");
-    swatches.className = "theme-swatches";
-    swatches.setAttribute("aria-hidden", "true");
+    const bar = document.createElement("span");
+    bar.className = "theme-bar";
+    bar.setAttribute("aria-hidden", "true");
     const colors = state.appPolarity === "dark" ? preset.dark : preset.light;
     for (const bucket of SWATCH_BUCKETS) {
-      const dot = document.createElement("span");
-      dot.className = "swatch-dot";
-      dot.style.backgroundColor = colors[bucket];
-      swatches.append(dot);
+      const seg = document.createElement("span");
+      seg.className = "theme-bar-seg";
+      seg.style.backgroundColor = colors[bucket];
+      bar.append(seg);
     }
 
-    btn.append(label, swatches);
+    btn.append(label, bar);
     btn.addEventListener("click", () => {
       if (state.themeId === preset.id) {
         return;
@@ -493,9 +497,7 @@ function applyViewMode(mode: ViewMode): void {
     document.documentElement.dataset.theme = state.appPolarity;
   }
 
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
-    btn.setAttribute("aria-pressed", String(btn.dataset.view === mode));
-  }
+  dom.viewSelect.value = mode;
   renderThemeGrid();
 }
 
@@ -532,15 +534,9 @@ function renderStageLanguageTabs(): void {
     btn.setAttribute("role", "tab");
     btn.dataset.langTab = langId;
     btn.setAttribute("aria-selected", String(selected));
+    btn.title = `${shortLangLabel(langId)} (${featureTagForLanguageIndex(idx)})`;
+    btn.textContent = shortLangLabel(langId);
 
-    const name = document.createElement("span");
-    name.textContent = shortLangLabel(langId);
-
-    const tag = document.createElement("span");
-    tag.className = "seg-tag";
-    tag.textContent = featureTagForLanguageIndex(idx);
-
-    btn.append(name, tag);
     btn.addEventListener("click", () => {
       selectPreviewLanguage(langId);
     });
@@ -1014,6 +1010,7 @@ async function applyCompiledResult(
   dom.studioStage.dataset.buildMs = String(Math.round(msg.stats.elapsedMs));
   dom.downloadTtfBtn.disabled = false;
   dom.downloadWoff2Btn.disabled = false;
+  dom.downloadMenuTrigger.disabled = false;
 
   renderSizeSummary();
   renderEmbedCss();
@@ -1021,7 +1018,6 @@ async function applyCompiledResult(
   // Flush any downloads deferred while this compile was running (COV-R2)
   if (state.pendingTtfAfterCompile) {
     state.pendingTtfAfterCompile = false;
-    dom.downloadTtfBtn.textContent = ".ttf";
     triggerFileDownload(ttfBytes, `${slugifyFileName(resolvedFamilyName())}.ttf`, "font/ttf");
   }
 
@@ -1100,10 +1096,10 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
       state.activeCompileId = null;
       state.pendingWoff2AfterCompile = false;
       state.pendingTtfAfterCompile = false;
-      dom.downloadTtfBtn.textContent = ".ttf";
       dom.downloadWoff2Btn.textContent = "Download .woff2";
       dom.downloadTtfBtn.disabled = state.lastTtf === null;
       dom.downloadWoff2Btn.disabled = state.lastTtf === null;
+      dom.downloadMenuTrigger.disabled = state.lastTtf === null;
       if (state.lastStats) {
         showCompiledIndicator(state.lastStats.elapsedMs);
       } else {
@@ -1215,15 +1211,13 @@ function wireEvents(): void {
     }
   });
 
-  // Stage polarity [Dark | Light | Split]
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
-    btn.addEventListener("click", () => {
-      const view = btn.dataset.view;
-      if (view === "dark" || view === "light" || view === "split") {
-        applyViewMode(view);
-      }
-    });
-  }
+  // Stage view mode select (Split / Light / Dark)
+  dom.viewSelect.addEventListener("change", () => {
+    const view = dom.viewSelect.value;
+    if (view === "dark" || view === "light" || view === "split") {
+      applyViewMode(view);
+    }
+  });
 
   // Font size stepper
   dom.sizeDecBtn.addEventListener("click", () => applyFontSize(state.fontSize - 1));
@@ -1317,29 +1311,28 @@ function wireEvents(): void {
     dom.toggleCssBtn.textContent = state.cssOpen ? "CSS ▴" : "CSS ▾";
   });
 
-  // COV-R2: Flush debounce & defer .ttf download while compile is active
-  dom.downloadTtfBtn.addEventListener("click", () => {
-    if (compileDebounceTimer !== null) {
-      state.pendingTtfAfterCompile = true;
-      dom.downloadTtfBtn.textContent = "Building…";
-      triggerCompile();
-      return;
+  // Split Download Button + Popover Menu (COV-R2: flush debounce & defer downloads while compile active)
+  const closeDownloadMenu = (): void => {
+    if (dom.downloadMenu.matches(":popover-open")) {
+      dom.downloadMenu.hidePopover();
     }
-    if (state.activeCompileId !== null) {
-      state.pendingTtfAfterCompile = true;
-      dom.downloadTtfBtn.textContent = "Building…";
-      return;
-    }
-    if (state.lastTtf) {
-      triggerFileDownload(
-        state.lastTtf,
-        `${slugifyFileName(resolvedFamilyName())}.ttf`,
-        "font/ttf",
-      );
-    }
+  };
+
+  dom.downloadMenu.addEventListener("toggle", () => {
+    dom.downloadMenuTrigger.setAttribute(
+      "aria-expanded",
+      String(dom.downloadMenu.matches(":popover-open")),
+    );
   });
 
-  dom.downloadWoff2Btn.addEventListener("click", () => {
+  if (!("commandForElement" in HTMLButtonElement.prototype)) {
+    dom.downloadMenuTrigger.addEventListener("click", () => {
+      dom.downloadMenu.togglePopover();
+    });
+  }
+
+  const triggerWoff2DownloadClick = (): void => {
+    closeDownloadMenu();
     if (compileDebounceTimer !== null) {
       state.pendingWoff2AfterCompile = true;
       dom.downloadWoff2Btn.disabled = true;
@@ -1354,6 +1347,29 @@ function wireEvents(): void {
       return;
     }
     requestWoff2Export();
+  };
+
+  dom.downloadWoff2Btn.addEventListener("click", triggerWoff2DownloadClick);
+  dom.downloadWoff2Item.addEventListener("click", triggerWoff2DownloadClick);
+
+  dom.downloadTtfBtn.addEventListener("click", () => {
+    closeDownloadMenu();
+    if (compileDebounceTimer !== null) {
+      state.pendingTtfAfterCompile = true;
+      triggerCompile();
+      return;
+    }
+    if (state.activeCompileId !== null) {
+      state.pendingTtfAfterCompile = true;
+      return;
+    }
+    if (state.lastTtf) {
+      triggerFileDownload(
+        state.lastTtf,
+        `${slugifyFileName(resolvedFamilyName())}.ttf`,
+        "font/ttf",
+      );
+    }
   });
 }
 

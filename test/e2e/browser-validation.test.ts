@@ -446,9 +446,10 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         "Concurrent WOFF2 download while JSON compile is in-flight must include ss01",
       );
 
-      // Verify COV-R2: editing family name (debounced) + immediately clicking .ttf downloads fresh nameID 1
+      // Verify COV-R2: editing family name (debounced) + opening split download menu & clicking .ttf downloads fresh nameID 1
       await page.locator("#family-name-input").fill("Acme Brand Mono");
       const dlTtfPromise = page.waitForEvent("download", { timeout: 20_000 });
+      await page.locator("#download-menu-trigger").click();
       await page.locator("#download-ttf-btn").click();
       const dlTtf = await dlTtfPromise;
       const dlTtfPath = await dlTtf.path();

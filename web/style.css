@@ -537,25 +537,23 @@
     flex-shrink: 0;
   }
 
-  /* Theme swatch cards */
+  /* Theme cards with flush segmented accent bar (no circles) */
   .theme-tile {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-    padding: 0.5rem 0.625rem;
+    position: relative;
+    overflow: hidden;
+    padding: 0.475rem 0.625rem 0.625rem;
   }
 
-  .theme-swatches {
+  .theme-bar {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: 3px;
     display: flex;
-    align-items: center;
-    gap: 4px;
   }
 
-  .swatch-dot {
-    inline-size: 8px;
-    block-size: 8px;
-    border-radius: 50%;
-    border: 1px solid rgb(128 128 128 / 25%);
+  .theme-bar-seg {
+    flex: 1 1 0;
   }
 
   /* Right Stage Card */
@@ -643,67 +641,24 @@
   }
 
   .compile-indicator {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    border: 1px solid var(--border-hairline);
-    background: var(--bg-canvas);
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    color: var(--ink-secondary);
+    font-size: 11px;
+    color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    transition:
-      border-color 220ms ease,
-      background-color 220ms ease,
-      color 220ms ease;
-  }
-
-  .compile-dot {
-    inline-size: 6px;
-    block-size: 6px;
-    border-radius: 50%;
-    background: #2da44e;
-    flex-shrink: 0;
+    transition: color 240ms ease;
   }
 
   .compile-indicator[data-state="compiling"] {
-    border-color: var(--accent-border);
     color: var(--accent);
   }
 
-  .compile-indicator[data-state="compiling"] .compile-dot {
-    background: var(--accent);
-    animation: compile-pulse 700ms ease-in-out infinite;
-  }
-
   .compile-indicator[data-flash="true"] {
-    border-color: var(--accent-border);
-    background: var(--accent-tint);
     color: var(--ink-primary);
   }
 
   .compile-indicator[data-state="error"] {
-    border-color: var(--status-danger-border);
     color: var(--status-danger-fg);
-  }
-
-  .compile-indicator[data-state="error"] .compile-dot {
-    background: var(--status-danger-fg);
-  }
-
-  @keyframes compile-pulse {
-    0%,
-    100% {
-      opacity: 0.35;
-      transform: scale(0.85);
-    }
-    50% {
-      opacity: 1;
-      transform: scale(1.15);
-    }
   }
 
   .segmented {
@@ -774,11 +729,12 @@
   .stepper-btn {
     border: 0;
     background: transparent;
-    inline-size: 24px;
-    block-size: 24px;
+    inline-size: 20px;
+    block-size: 22px;
     display: grid;
     place-items: center;
     cursor: pointer;
+    font-size: 12px;
     color: var(--ink-secondary);
   }
 
@@ -788,10 +744,10 @@
   }
 
   .stepper-value {
-    min-inline-size: 26px;
+    min-inline-size: 18px;
     text-align: center;
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
     color: var(--ink-primary);
   }
@@ -1051,6 +1007,83 @@
   .btn-primary:hover:not(:disabled) {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
+  }
+
+  /* Split Download Button + Popover Menu */
+  .split-btn {
+    display: inline-flex;
+    align-items: stretch;
+  }
+
+  .split-btn-main {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .split-btn-caret {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    border-inline-start: 1px solid rgb(255 255 255 / 24%);
+    padding-inline: 0.45rem;
+    font-size: 11px;
+  }
+
+  .split-btn-caret[aria-expanded="true"] {
+    background: var(--accent-hover);
+  }
+
+  .download-menu {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    inset: auto;
+    margin: 0.3rem 0 0;
+    padding: 0.25rem;
+    min-inline-size: 11.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--ink-primary);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+  }
+
+  .download-menu > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    inline-size: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .menu-item:hover,
+  .menu-item:focus-visible {
+    background: var(--bg-hover);
+    outline: none;
+  }
+
+  .menu-item-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--ink-muted);
   }
 
   .btn-secondary {

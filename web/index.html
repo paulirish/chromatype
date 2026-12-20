@@ -154,26 +154,15 @@
                 role="status"
                 aria-live="polite"
               >
-                <span class="compile-dot" aria-hidden="true"></span>
-                <span id="compile-indicator-text">Building font…</span>
+                <span id="compile-indicator-text">Building…</span>
               </span>
 
-              <div class="segmented" role="group" aria-label="Preview polarity">
-                <button type="button" class="seg-btn" data-view="dark" aria-pressed="false">
-                  Dark
-                </button>
-                <button type="button" class="seg-btn" data-view="light" aria-pressed="false">
-                  Light
-                </button>
-                <button
-                  type="button"
-                  class="seg-btn seg-btn-split"
-                  data-view="split"
-                  aria-pressed="true"
-                >
-                  Split
-                </button>
-              </div>
+              <label class="sr-only" for="view-select">Preview mode</label>
+              <select id="view-select" class="select-compact" aria-label="Preview mode">
+                <option value="split" selected>Split</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
 
               <div class="size-stepper" role="group" aria-label="Preview font size">
                 <button
@@ -258,12 +247,41 @@
               >
                 CSS ▾
               </button>
-              <button id="download-ttf-btn" type="button" class="btn btn-secondary btn-sm" disabled>
-                .ttf
-              </button>
-              <button id="download-woff2-btn" type="button" class="btn btn-primary btn-sm" disabled>
-                Download .woff2
-              </button>
+              <div class="split-btn">
+                <button
+                  id="download-woff2-btn"
+                  type="button"
+                  class="btn btn-primary btn-sm split-btn-main"
+                  disabled
+                >
+                  Download .woff2
+                </button>
+                <button
+                  id="download-menu-trigger"
+                  type="button"
+                  class="btn btn-primary btn-sm split-btn-caret"
+                  aria-label="More download formats"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  commandfor="download-menu"
+                  command="toggle-popover"
+                  disabled
+                >
+                  ▾
+                </button>
+                <div id="download-menu" class="download-menu" popover="auto">
+                  <div focusgroup="menu nomemory" aria-labelledby="download-menu-trigger">
+                    <button id="download-woff2-item" type="button" class="menu-item">
+                      <span>Download .woff2</span>
+                      <span class="menu-item-meta">Web</span>
+                    </button>
+                    <button id="download-ttf-btn" type="button" class="menu-item">
+                      <span>Download .ttf</span>
+                      <span class="menu-item-meta">Raw</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
