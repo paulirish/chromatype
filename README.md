@@ -1,8 +1,8 @@
 # ChromaType
 
-Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss20`) font compiler that bakes syntax highlighting directly into any monospace TrueType (`.ttf`) or `.woff2` font — zero runtime JavaScript, zero `<span>` wrappers, works in `<pre>`, `<code>`, and live keystroke-by-keystroke native `<textarea>` / `<input>` elements.
+Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss20`) font compiler that bakes syntax highlighting for **7 languages** (TypeScript/JS, JSON, HTML, Python, CSS, SQL, Bash) directly into any monospace TrueType (`.ttf`) or `.woff2` font — zero runtime JavaScript, zero `<span>` wrappers, works in `<pre>`, `<code>`, and live keystroke-by-keystroke native `<textarea>` / `<input>` elements.
 
-Compiles in ~25–45 ms right in Node or a browser Web Worker into a compact `~89 KB` `post` v3.0 `.woff2` (defaults to [JetBrains Mono](fonts/OFL.txt), SIL OFL 1.1) with 6 curated paired **Dark** and **Light** `CPAL` v1 palettes selectable via standard CSS `font-palette`.
+Compiles in ~25–60 ms right in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-7-language `post` v3.0 `.woff2` (defaults to [JetBrains Mono](fonts/OFL.txt), SIL OFL 1.1) with 6 curated paired **Dark** and **Light** `CPAL` v1 palettes selectable via standard CSS `font-palette`.
 
 > **Credit & Inspiration**: ChromaType builds directly on Heikki Lotvonen’s [*Font with Built-In Syntax Highlighting*](https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/) and [`FontWithASyntaxHighlighter`](https://github.com/hlotvonen/FontWithASyntaxHighlighter), extending those OpenType `COLR`+`calt` techniques with a pure-TypeScript binary compiler so you can highlight any monospace font live in the browser or via npm.
 
@@ -99,13 +99,15 @@ Override any of the 8 `CPAL` palette indices (`0` comment, `1` string, `2` keywo
 
 ## How We Built This
 
+> Full architecture & compiler deep-dive: **[docs/how-it-works.md](docs/how-it-works.md)**
+
 Instead of trying to translate stack-based TextMate regex grammars into OpenType (which has no regex engine, no stack, and no cross-line state), ChromaType compiles a small, purpose-built OpenType finite-state IR directly into binary `GSUB` (`Type 1` + `Type 6` Format 3 wrapped in 32-bit `Type 7` Extensions), `COLR` v0, and `CPAL` v1 tables:
 
-1. **Hill-climbing against TypeScript’s own scanner (`ts.createScanner`)**: Rather than eyeballing a few demos, we built a compiler-oracle benchmark ([src/ts-oracle.ts](src/ts-oracle.ts), [scripts/benchmark.ts](scripts/benchmark.ts)) that shapes a 122-line TypeScript/JavaScript corpus in `harfbuzzjs`, reads every output glyph’s `COLR` v0 palette index, and scores every token against TypeScript’s real scanner — iteratively pushing single-line exact token accuracy to **99.7%** (`1191/1195`) with zero monospace width drift.
-2. **Single-pass lexical FSM**: Comments (`//`, `/* ... */`), strings (`'...'`, `"..."`), escapes (`\"`, `\\"`), depth-1 template `${...}` interpolation, and 122 in-font Unicode punctuation/accent glyphs (`’`, `—`, `→`, `café`) all run in one unified left-to-right lookup so whichever delimiter appears first on a line wins (`'https://...'` stays a string; `// send 'PING'` stays a comment).
-3. **Fixing live `<textarea>` typing purely inside `GSUB`**: Automated headless Chrome keystroke-by-keystroke pixel probes caught Blink’s incremental `ShapeResult` cache splitting words across edits. Adding a ~30-byte identity (`delta = 0`) `mark_ident_unsafe` lookup marks adjacent identifier glyphs `HB_GLYPH_FLAG_UNSAFE_TO_BREAK`, forcing browsers to reshape whole words on every keystroke natively.
+1. **Oracle-driven hill-climbing (`ts.createScanner` + `@pierre/highlights`)**: Rather than eyeballing a few demos, we built a compiler-oracle benchmark ([src/ts-oracle.ts](src/ts-oracle.ts), [scripts/pierre-oracle.ts](scripts/pierre-oracle.ts), [scripts/benchmark.ts](scripts/benchmark.ts)) that shapes frozen real-world corpora in `harfbuzzjs`, reads every output glyph’s `COLR` v0 palette index, and scores every token — hitting **99.2%–100.0%** exact token accuracy across all 7 languages (`typescript`, `json`, `html`, `python`, `css`, `sql`, `bash`) with zero monospace width drift.
+2. **Single-pass lexical FSM**: Comments, strings, escapes, template/f-string interpolation, HTML tag-scoped strings, and 122 in-font Unicode punctuation/accent glyphs (`’`, `—`, `→`, `café`) all run in one unified left-to-right lookup so whichever delimiter appears first on a line wins (`'https://...'` stays a string; `// send 'PING'` stays a comment; `<p>Don't</p>` stays plain text).
+3. **Fixing live `<textarea>` typing purely inside `GSUB`**: Automated headless Chrome keystroke-by-keystroke pixel probes caught Blink’s incremental `ShapeResult` cache splitting words across edits. Adding a ~30-byte identity (`delta = 0`) `mark_ident_unsafe` lookup marks adjacent token glyphs `HB_GLYPH_FLAG_UNSAFE_TO_BREAK`, forcing browsers to reshape whole tokens on every keystroke natively.
 4. **Empty-glyph `COLR` v0 & variable font preservation**: Appends zero-contour placeholder glyphs with exact base `advanceWidth` (`lsb = 0`) and maps them via `COLR` v0 back to original contours — zero outline duplication, preserving `GPOS`, `GDEF`, `HVAR`, and `gvar` phantom deltas (`0.000 px` width drift across variable `wdth`/`wght` axes).
-5. **Multi-language packing**: All extra glyphs, `COLR` (`~3.9 KB` Brotli), and `CPAL` (`~0.1 KB`) are shared across languages; each additional language packs into Stylistic Sets (`ss01`–`ss20`) for only ~3–11 KB of `GSUB` instead of shipping a second font file.
+5. **Multi-language packing**: All extra glyphs, `COLR`, and `CPAL` are shared across languages; packing all 7 languages into `calt` + `ss01`–`ss06` adds just **~15 KB** over the wire (`89.4 KB` → `104.6 KB` `.woff2`, ~2.5 KB per extra language).
 
 ## Development & Verification
 
