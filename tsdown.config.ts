@@ -37,6 +37,7 @@ export default defineConfig([
     target: "es2022",
     dts: true,
     clean: false,
+    hash: false,
     fixedExtension: false,
     deps: {
       neverBundle: ["wawoff2"],
@@ -50,6 +51,7 @@ export default defineConfig([
     target: "node24",
     dts: false,
     clean: false,
+    hash: false,
     fixedExtension: false,
     deps: {
       neverBundle: ["wawoff2"],

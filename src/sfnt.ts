@@ -15,15 +15,7 @@ export function isWoff2(bytes: Uint8Array): boolean {
 const CHECKSUM_ADJUSTMENT_MAGIC = 0xb1b0afba;
 
 /** Tables stripped when appending glyphs to TrueType/variable fonts so Chrome/OTS stays consistent. */
-export const STRIPPED_TABLES: readonly string[] = [
-  "feat",
-  "morx",
-  "mort",
-  "HVAR",
-  "MVAR",
-  "VVAR",
-  "DSIG",
-];
+export const STRIPPED_TABLES: readonly string[] = ["feat", "morx", "mort", "MVAR", "VVAR", "DSIG"];
 
 export type OutlineFormat = "truetype" | "cff";
 
@@ -56,6 +48,8 @@ export interface AddedGlyphMetric {
   name: string;
   advanceWidth: number;
   lsb: number;
+  /** Optional source base glyph ID mirrored by this added glyph (for HVAR/gvar metric deltas). */
+  sourceGid?: number;
 }
 
 export interface AppendEmptyGlyphsOptions {
@@ -694,6 +688,623 @@ function rebuildLocaAndHead(
   return { loca, head, upgradedLocaToLong };
 }
 
+function parseDeltaSetIndexMap(
+  hvar: Uint8Array,
+  offset: number,
+): (gid: number) => readonly [number, number] {
+  if (offset + 4 > hvar.byteLength) {
+    throw new Error(`Invalid HVAR DeltaSetIndexMap offset ${offset}`);
+  }
+  const view = new DataView(hvar.buffer, hvar.byteOffset, hvar.byteLength);
+  const format = view.getUint8(offset);
+  const entryFormat = view.getUint8(offset + 1);
+  if (format !== 0 && format !== 1) {
+    throw new Error(`Unsupported HVAR DeltaSetIndexMap format ${format}`);
+  }
+  const innerBits = (entryFormat & 0x0f) + 1;
+  const entrySize = ((entryFormat & 0x30) >> 4) + 1;
+  const mapCount =
+    format === 0 ? view.getUint16(offset + 2, false) : view.getUint32(offset + 2, false);
+  const dataStart = offset + (format === 0 ? 4 : 6);
+  if (dataStart + mapCount * entrySize > hvar.byteLength) {
+    throw new Error("Truncated HVAR DeltaSetIndexMap data");
+  }
+  const innerDiv = 2 ** innerBits;
+  const innerMask = innerDiv - 1;
+
+  return (gid: number): readonly [number, number] => {
+    if (mapCount === 0) {
+      return [0, 0];
+    }
+    const idx = Math.min(Math.max(0, gid), mapCount - 1);
+    const pos = dataStart + idx * entrySize;
+    let packed = 0;
+    for (let b = 0; b < entrySize; b += 1) {
+      packed = packed * 256 + (hvar[pos + b] ?? 0);
+    }
+    const outer = Math.floor(packed / innerDiv);
+    const inner = packed & innerMask;
+    return [outer, inner];
+  };
+}
+
+function encodeDeltaSetIndexMap(entries: readonly (readonly [number, number])[]): Uint8Array {
+  let effectiveLen = entries.length;
+  while (effectiveLen > 1) {
+    const last = entries[effectiveLen - 1];
+    const prev = entries[effectiveLen - 2];
+    if (last && prev && last[0] === prev[0] && last[1] === prev[1]) {
+      effectiveLen -= 1;
+    } else {
+      break;
+    }
+  }
+
+  let maxOuter = 0;
+  let maxInner = 0;
+  for (let i = 0; i < effectiveLen; i += 1) {
+    const pair = entries[i];
+    if (!pair) {
+      continue;
+    }
+    if (pair[0] > maxOuter) {
+      maxOuter = pair[0];
+    }
+    if (pair[1] > maxInner) {
+      maxInner = pair[1];
+    }
+  }
+
+  const innerBits = maxInner === 0 ? 1 : 32 - Math.clz32(maxInner);
+  if (innerBits > 16) {
+    throw new RangeError(`HVAR inner delta index ${maxInner} exceeds 16-bit limit`);
+  }
+  const innerMul = 2 ** innerBits;
+  const maxPacked = maxOuter * innerMul + maxInner;
+  const entrySize = maxPacked <= 0xff ? 1 : maxPacked <= 0xffff ? 2 : maxPacked <= 0xffffff ? 3 : 4;
+  const entryFormat = ((entrySize - 1) << 4) | (innerBits - 1);
+  const format = effectiveLen <= 0xffff ? 0 : 1;
+
+  const writer = new BinaryWriter((format === 0 ? 4 : 6) + effectiveLen * entrySize);
+  writer.writeUint8(format);
+  writer.writeUint8(entryFormat);
+  if (format === 0) {
+    writer.writeUint16(effectiveLen);
+  } else {
+    writer.writeUint32(effectiveLen);
+  }
+  for (let i = 0; i < effectiveLen; i += 1) {
+    const pair = entries[i] ?? [0, 0];
+    const packed = pair[0] * innerMul + pair[1];
+    for (let shift = (entrySize - 1) * 8; shift >= 0; shift -= 8) {
+      writer.writeUint8(Math.floor(packed / 2 ** shift) & 0xff);
+    }
+  }
+  return writer.toUint8Array();
+}
+
+function measureItemVariationStore(
+  hvar: Uint8Array,
+  ivsOffset: number,
+): { endOffset: number; ivd0ItemCount: number; ivd0RegionIndexCount: number } {
+  if (ivsOffset + 8 > hvar.byteLength) {
+    throw new Error(`Invalid HVAR ItemVariationStore offset ${ivsOffset}`);
+  }
+  const view = new DataView(hvar.buffer, hvar.byteOffset, hvar.byteLength);
+  const regListRel = view.getUint32(ivsOffset + 2, false);
+  const dataCount = view.getUint16(ivsOffset + 6, false);
+
+  let maxEnd = ivsOffset + 8 + dataCount * 4;
+  if (regListRel > 0) {
+    const regStart = ivsOffset + regListRel;
+    if (regStart + 4 <= hvar.byteLength) {
+      const axisCount = view.getUint16(regStart, false);
+      const regionCount = view.getUint16(regStart + 2, false);
+      const regEnd = regStart + 4 + regionCount * axisCount * 6;
+      if (regEnd > maxEnd) {
+        maxEnd = regEnd;
+      }
+    }
+  }
+
+  let ivd0ItemCount = 0;
+  let ivd0RegionIndexCount = 0;
+  for (let i = 0; i < dataCount; i += 1) {
+    const subRel = view.getUint32(ivsOffset + 8 + i * 4, false);
+    if (subRel === 0) {
+      continue;
+    }
+    const subStart = ivsOffset + subRel;
+    if (subStart + 6 > hvar.byteLength) {
+      continue;
+    }
+    const itemCount = view.getUint16(subStart, false);
+    const wordDeltaRaw = view.getUint16(subStart + 2, false);
+    const longWords = (wordDeltaRaw & 0x8000) !== 0;
+    const wordDeltaCount = wordDeltaRaw & 0x7fff;
+    const regionIndexCount = view.getUint16(subStart + 4, false);
+    if (i === 0) {
+      ivd0ItemCount = itemCount;
+      ivd0RegionIndexCount = regionIndexCount;
+    }
+    const rowBytes = longWords
+      ? wordDeltaCount * 4 + Math.max(0, regionIndexCount - wordDeltaCount) * 2
+      : wordDeltaCount * 2 + Math.max(0, regionIndexCount - wordDeltaCount);
+    const subEnd = subStart + 6 + regionIndexCount * 2 + itemCount * rowBytes;
+    if (subEnd > maxEnd) {
+      maxEnd = subEnd;
+    }
+  }
+
+  return {
+    endOffset: Math.min(maxEnd, hvar.byteLength),
+    ivd0ItemCount,
+    ivd0RegionIndexCount,
+  };
+}
+
+export function rebuildHvarTable(
+  hvarData: Uint8Array,
+  numGlyphsBefore: number,
+  addedMetrics: readonly AddedGlyphMetric[],
+): Uint8Array {
+  if (hvarData.byteLength < 20) {
+    throw new Error(`Invalid HVAR table: too short (${hvarData.byteLength} bytes)`);
+  }
+  const view = new DataView(hvarData.buffer, hvarData.byteOffset, hvarData.byteLength);
+  const majorVersion = view.getUint16(0, false);
+  const minorVersion = view.getUint16(2, false);
+  if (majorVersion !== 1 || minorVersion !== 0) {
+    throw new Error(`Unsupported HVAR version ${majorVersion}.${minorVersion}`);
+  }
+
+  const ivsOffset = view.getUint32(4, false);
+  const advMapOffset = view.getUint32(8, false);
+  const lsbMapOffset = view.getUint32(12, false);
+  const rsbMapOffset = view.getUint32(16, false);
+
+  const ivsMeta = measureItemVariationStore(hvarData, ivsOffset);
+  const ivsBytes = hvarData.subarray(ivsOffset, ivsMeta.endOffset);
+
+  const extendMap = (
+    lookup: (gid: number) => readonly [number, number],
+  ): readonly (readonly [number, number])[] => {
+    const out: (readonly [number, number])[] = [];
+    for (let g = 0; g < numGlyphsBefore; g += 1) {
+      out.push(lookup(g));
+    }
+    for (const metric of addedMetrics) {
+      out.push(lookup(metric.sourceGid ?? 0));
+    }
+    return out;
+  };
+
+  let advMapBytes: Uint8Array | undefined;
+  if (advMapOffset !== 0) {
+    const origLookup = parseDeltaSetIndexMap(hvarData, advMapOffset);
+    advMapBytes = encodeDeltaSetIndexMap(extendMap(origLookup));
+  } else if (ivsMeta.ivd0ItemCount > 0) {
+    if (ivsMeta.ivd0RegionIndexCount === 0) {
+      advMapBytes = encodeDeltaSetIndexMap([[0, 0]]);
+    } else {
+      advMapBytes = encodeDeltaSetIndexMap(extendMap((gid) => [0, gid]));
+    }
+  }
+
+  const lsbMapBytes =
+    lsbMapOffset !== 0
+      ? encodeDeltaSetIndexMap(extendMap(parseDeltaSetIndexMap(hvarData, lsbMapOffset)))
+      : undefined;
+  const rsbMapBytes =
+    rsbMapOffset !== 0
+      ? encodeDeltaSetIndexMap(extendMap(parseDeltaSetIndexMap(hvarData, rsbMapOffset)))
+      : undefined;
+
+  const writer = new BinaryWriter(
+    20 +
+      ivsBytes.byteLength +
+      (advMapBytes?.byteLength ?? 0) +
+      (lsbMapBytes?.byteLength ?? 0) +
+      (rsbMapBytes?.byteLength ?? 0) +
+      16,
+  );
+  writer.writeUint16(1);
+  writer.writeUint16(0);
+  writer.writeUint32(20); // itemVariationStoreOffset
+  const advOffPos = writer.length;
+  writer.writeUint32(0);
+  const lsbOffPos = writer.length;
+  writer.writeUint32(0);
+  const rsbOffPos = writer.length;
+  writer.writeUint32(0);
+
+  writer.writeBytes(ivsBytes);
+
+  if (advMapBytes) {
+    writer.align4();
+    writer.patchUint32(advOffPos, writer.length);
+    writer.writeBytes(advMapBytes);
+  }
+  if (lsbMapBytes) {
+    writer.align4();
+    writer.patchUint32(lsbOffPos, writer.length);
+    writer.writeBytes(lsbMapBytes);
+  }
+  if (rsbMapBytes) {
+    writer.align4();
+    writer.patchUint32(rsbOffPos, writer.length);
+    writer.writeBytes(rsbMapBytes);
+  }
+
+  return writer.toUint8Array();
+}
+
+function countGlyfOutlinePoints(tables: ReadonlyMap<string, Uint8Array>, gid: number): number {
+  const head = tables.get("head");
+  const loca = tables.get("loca");
+  const glyf = tables.get("glyf");
+  if (!head || !loca || !glyf) {
+    return 0;
+  }
+  const indexToLocFormat = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(
+    50,
+    false,
+  );
+  const locaView = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
+  const readLoca = (g: number): number =>
+    indexToLocFormat === 0
+      ? locaView.getUint16(g * 2, false) * 2
+      : locaView.getUint32(g * 4, false);
+  const start = readLoca(gid);
+  const end = readLoca(gid + 1);
+  if (start >= end || start + 10 > glyf.byteLength) {
+    return 0;
+  }
+  const glyfView = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
+  const numContours = glyfView.getInt16(start, false);
+  if (numContours === 0) {
+    return 0;
+  }
+  if (numContours > 0) {
+    const lastEndPtPos = start + 10 + (numContours - 1) * 2;
+    return lastEndPtPos + 2 <= glyf.byteLength ? glyfView.getUint16(lastEndPtPos, false) + 1 : 0;
+  }
+  // Composite glyph: count component records
+  let pos = start + 10;
+  let components = 0;
+  while (pos + 4 <= end && pos + 4 <= glyf.byteLength) {
+    const flags = glyfView.getUint16(pos, false);
+    pos += 4;
+    components += 1;
+    pos += (flags & 0x0001) !== 0 ? 4 : 2; // ARG_1_AND_2_ARE_WORDS
+    if ((flags & 0x0008) !== 0) {
+      pos += 2; // WE_HAVE_A_SCALE
+    } else if ((flags & 0x0040) !== 0) {
+      pos += 4; // WE_HAVE_AN_X_AND_Y_SCALE
+    } else if ((flags & 0x0080) !== 0) {
+      pos += 8; // WE_HAVE_A_TWO_BY_TWO
+    }
+    if ((flags & 0x0020) === 0) {
+      break; // !MORE_COMPONENTS
+    }
+  }
+  return components;
+}
+
+function readPackedPoints(
+  bytes: Uint8Array,
+  startPos: number,
+): { points: number[] | null; nextPos: number } {
+  let pos = startPos;
+  let count = bytes[pos] ?? 0;
+  pos += 1;
+  if (count === 0) {
+    return { points: null, nextPos: pos };
+  }
+  if ((count & 0x80) !== 0) {
+    count = ((count & 0x7f) << 8) | (bytes[pos] ?? 0);
+    pos += 1;
+  }
+  const points: number[] = [];
+  let pt = 0;
+  while (points.length < count && pos < bytes.byteLength) {
+    const ctrl = bytes[pos] ?? 0;
+    pos += 1;
+    const is16 = (ctrl & 0x80) !== 0;
+    const runLen = (ctrl & 0x7f) + 1;
+    for (let i = 0; i < runLen && points.length < count; i += 1) {
+      let delta: number;
+      if (is16) {
+        delta = ((bytes[pos] ?? 0) << 8) | (bytes[pos + 1] ?? 0);
+        pos += 2;
+      } else {
+        delta = bytes[pos] ?? 0;
+        pos += 1;
+      }
+      pt += delta;
+      points.push(pt);
+    }
+  }
+  return { points, nextPos: pos };
+}
+
+function readPackedDeltas(
+  bytes: Uint8Array,
+  startPos: number,
+  expectedCount: number,
+): { deltas: number[]; nextPos: number } {
+  let pos = startPos;
+  const deltas: number[] = [];
+  while (deltas.length < expectedCount && pos < bytes.byteLength) {
+    const ctrl = bytes[pos] ?? 0;
+    pos += 1;
+    const runLen = (ctrl & 0x3f) + 1;
+    if ((ctrl & 0x80) !== 0) {
+      for (let i = 0; i < runLen && deltas.length < expectedCount; i += 1) {
+        deltas.push(0);
+      }
+    } else if ((ctrl & 0x40) !== 0) {
+      for (let i = 0; i < runLen && deltas.length < expectedCount; i += 1) {
+        const raw = ((bytes[pos] ?? 0) << 8) | (bytes[pos + 1] ?? 0);
+        deltas.push(raw >= 0x8000 ? raw - 0x10000 : raw);
+        pos += 2;
+      }
+    } else {
+      for (let i = 0; i < runLen && deltas.length < expectedCount; i += 1) {
+        const raw = bytes[pos] ?? 0;
+        deltas.push(raw >= 0x80 ? raw - 0x100 : raw);
+        pos += 1;
+      }
+    }
+  }
+  return { deltas, nextPos: pos };
+}
+
+function writePackedDeltas4(writer: BinaryWriter, vals: readonly number[]): void {
+  if (vals.every((v) => v === 0)) {
+    writer.writeUint8(0x80 | (vals.length - 1));
+    return;
+  }
+  if (vals.every((v) => v >= -128 && v <= 127)) {
+    writer.writeUint8(vals.length - 1);
+    for (const v of vals) {
+      writer.writeInt8(v);
+    }
+    return;
+  }
+  writer.writeUint8(0x40 | (vals.length - 1));
+  for (const v of vals) {
+    writer.writeInt16(v);
+  }
+}
+
+function extractPhantomGvarEntry(
+  axisCount: number,
+  slice: Uint8Array,
+  outlinePointCount: number,
+): Uint8Array {
+  if (slice.byteLength < 4) {
+    return new Uint8Array(0);
+  }
+  if (outlinePointCount === 0) {
+    return slice;
+  }
+  const view = new DataView(slice.buffer, slice.byteOffset, slice.byteLength);
+  const tvcRaw = view.getUint16(0, false);
+  const hasSharedPoints = (tvcRaw & 0x8000) !== 0;
+  const tupleCount = tvcRaw & 0x0fff;
+  const dataOffset = view.getUint16(2, false);
+  if (tupleCount === 0 || dataOffset > slice.byteLength) {
+    return new Uint8Array(0);
+  }
+
+  let dataPos = dataOffset;
+  let sharedPoints: number[] | null = null;
+  if (hasSharedPoints) {
+    const parsed = readPackedPoints(slice, dataPos);
+    sharedPoints = parsed.points;
+    dataPos = parsed.nextPos;
+  }
+
+  const keptTuples: {
+    tupleIndex: number;
+    coordBytes: Uint8Array;
+    dx: [number, number, number, number];
+    dy: [number, number, number, number];
+  }[] = [];
+
+  let hdrPos = 4;
+  const totalPoints = outlinePointCount + 4;
+  for (let t = 0; t < tupleCount && hdrPos + 4 <= dataOffset; t += 1) {
+    const varDataSize = view.getUint16(hdrPos, false);
+    const tupleIndex = view.getUint16(hdrPos + 2, false);
+    hdrPos += 4;
+    const coordStart = hdrPos;
+    if ((tupleIndex & 0x8000) !== 0) {
+      hdrPos += axisCount * 2; // EMBEDDED_PEAK_TUPLE
+    }
+    if ((tupleIndex & 0x4000) !== 0) {
+      hdrPos += axisCount * 4; // INTERMEDIATE_REGION
+    }
+    const coordBytes = slice.subarray(coordStart, hdrPos);
+
+    const tupleEnd = Math.min(slice.byteLength, dataPos + varDataSize);
+    let pos = dataPos;
+    let pts = sharedPoints;
+    if ((tupleIndex & 0x2000) !== 0) {
+      const priv = readPackedPoints(slice, pos);
+      pts = priv.points;
+      pos = priv.nextPos;
+    }
+    const numPts = pts === null ? totalPoints : pts.length;
+    const xRes = readPackedDeltas(slice, pos, numPts);
+    const yRes = readPackedDeltas(slice, xRes.nextPos, numPts);
+    dataPos = tupleEnd;
+
+    const dx: [number, number, number, number] = [0, 0, 0, 0];
+    const dy: [number, number, number, number] = [0, 0, 0, 0];
+    if (pts === null) {
+      for (let p = 0; p < 4; p += 1) {
+        dx[p] = xRes.deltas[outlinePointCount + p] ?? 0;
+        dy[p] = yRes.deltas[outlinePointCount + p] ?? 0;
+      }
+    } else {
+      for (let i = 0; i < pts.length; i += 1) {
+        const ptIdx = (pts[i] ?? -1) - outlinePointCount;
+        if (ptIdx >= 0 && ptIdx < 4) {
+          dx[ptIdx] = xRes.deltas[i] ?? 0;
+          dy[ptIdx] = yRes.deltas[i] ?? 0;
+        }
+      }
+    }
+
+    if (dx.some((v) => v !== 0) || dy.some((v) => v !== 0)) {
+      keptTuples.push({
+        tupleIndex: tupleIndex & ~0x2000,
+        coordBytes,
+        dx,
+        dy,
+      });
+    }
+  }
+
+  if (keptTuples.length === 0) {
+    return new Uint8Array(0);
+  }
+
+  // Re-encode compact 4-phantom-point GlyphVariationData with shared all-points marker (0x00)
+  const serializedBodies: Uint8Array[] = [];
+  for (const tup of keptTuples) {
+    const bw = new BinaryWriter(16);
+    writePackedDeltas4(bw, tup.dx);
+    writePackedDeltas4(bw, tup.dy);
+    serializedBodies.push(bw.toUint8Array());
+  }
+
+  const headerSize = 4 + keptTuples.reduce((sum, tup) => sum + 4 + tup.coordBytes.byteLength, 0);
+  const out = new BinaryWriter(headerSize + 1 + keptTuples.length * 12);
+  out.writeUint16(0x8000 | keptTuples.length); // TUPLES_SHARE_POINT_NUMBERS
+  out.writeUint16(headerSize);
+  for (let i = 0; i < keptTuples.length; i += 1) {
+    const tup = keptTuples[i];
+    const body = serializedBodies[i];
+    if (!tup || !body) {
+      continue;
+    }
+    out.writeUint16(body.byteLength);
+    out.writeUint16(tup.tupleIndex);
+    out.writeBytes(tup.coordBytes);
+  }
+  out.writeUint8(0x00); // shared points = all 4 phantom points
+  for (const body of serializedBodies) {
+    out.writeBytes(body);
+  }
+  // Pad to 2-byte boundary for short-offset compatibility
+  if (out.length % 2 !== 0) {
+    out.writeUint8(0);
+  }
+  return out.toUint8Array();
+}
+
+function rebuildGvarTableWithPhantoms(
+  gvarData: Uint8Array,
+  tables: ReadonlyMap<string, Uint8Array>,
+  addedMetrics: readonly AddedGlyphMetric[],
+): Uint8Array {
+  if (gvarData.byteLength < 20) {
+    throw new Error(`Invalid gvar table: too short (${gvarData.byteLength} bytes)`);
+  }
+  const view = new DataView(gvarData.buffer, gvarData.byteOffset, gvarData.byteLength);
+  const axisCount = view.getUint16(4, false);
+  const sharedTupleCount = view.getUint16(6, false);
+  const sharedTuplesOffset = view.getUint32(8, false);
+  const origGlyphCount = view.getUint16(12, false);
+  const origFlags = view.getUint16(14, false);
+  const origIsLong = (origFlags & 0x0001) !== 0;
+  const origDataOffset = view.getUint32(16, false);
+
+  const origOffsets: number[] = [];
+  for (let i = 0; i <= origGlyphCount; i += 1) {
+    origOffsets.push(
+      origIsLong ? view.getUint32(20 + i * 4, false) : view.getUint16(20 + i * 2, false) * 2,
+    );
+  }
+  const origDataLen = origOffsets[origGlyphCount] ?? 0;
+
+  const phantomCache = new Map<number, Uint8Array>();
+  const addedEntries: Uint8Array[] = [];
+  let extraDataBytes = 0;
+  for (const metric of addedMetrics) {
+    const srcGid = metric.sourceGid;
+    if (srcGid === undefined || srcGid < 0 || srcGid >= origGlyphCount) {
+      addedEntries.push(new Uint8Array(0));
+      continue;
+    }
+    let entry = phantomCache.get(srcGid);
+    if (!entry) {
+      const start = origOffsets[srcGid] ?? 0;
+      const end = origOffsets[srcGid + 1] ?? start;
+      const slice = gvarData.subarray(origDataOffset + start, origDataOffset + end);
+      const outlinePts = countGlyfOutlinePoints(tables, srcGid);
+      entry = extractPhantomGvarEntry(axisCount, slice, outlinePts);
+      phantomCache.set(srcGid, entry);
+    }
+    addedEntries.push(entry);
+    extraDataBytes += entry.byteLength;
+  }
+
+  if (extraDataBytes === 0) {
+    return rebuildGvarTable(gvarData, addedMetrics.length);
+  }
+
+  const totalDataLen = origDataLen + extraDataBytes;
+  const useLong = origIsLong || totalDataLen > 0x1fffe || totalDataLen % 2 !== 0;
+  const newFlags = useLong ? origFlags | 0x0001 : origFlags & ~0x0001;
+  const newGlyphCount = origGlyphCount + addedMetrics.length;
+  const newOffsetSize = useLong ? 4 : 2;
+  const sharedTuplesSize = sharedTupleCount * axisCount * 2;
+  const sharedTuplesBytes = gvarData.subarray(
+    sharedTuplesOffset,
+    sharedTuplesOffset + sharedTuplesSize,
+  );
+  const origDataBytes = gvarData.subarray(origDataOffset, origDataOffset + origDataLen);
+
+  const newOffsetsEnd = 20 + (newGlyphCount + 1) * newOffsetSize;
+  const newSharedTuplesOffset = newOffsetsEnd;
+  const newDataOffset = newSharedTuplesOffset + sharedTuplesSize;
+
+  const writer = new BinaryWriter(newDataOffset + totalDataLen);
+  writer.writeBytes(gvarData.subarray(0, 8));
+  writer.writeUint32(newSharedTuplesOffset);
+  writer.writeUint16(newGlyphCount);
+  writer.writeUint16(newFlags);
+  writer.writeUint32(newDataOffset);
+
+  const writeOff = (off: number): void => {
+    if (useLong) {
+      writer.writeUint32(off);
+    } else {
+      writer.writeUint16(off / 2);
+    }
+  };
+  for (const off of origOffsets) {
+    writeOff(off);
+  }
+  let cursor = origDataLen;
+  for (const entry of addedEntries) {
+    cursor += entry.byteLength;
+    writeOff(cursor);
+  }
+  writer.writeBytes(sharedTuplesBytes);
+  writer.writeBytes(origDataBytes);
+  for (const entry of addedEntries) {
+    if (entry.byteLength > 0) {
+      writer.writeBytes(entry);
+    }
+  }
+  return writer.toUint8Array();
+}
+
 export function rebuildGvarTable(gvarData: Uint8Array, addedGlyphCount: number): Uint8Array {
   if (gvarData.byteLength < 20) {
     throw new Error(`Invalid gvar table: too short (${gvarData.byteLength} bytes)`);
@@ -762,9 +1373,30 @@ export function verifyGvarSync(tables: ReadonlyMap<string, Uint8Array>): GvarSyn
   if (glyphCount !== numGlyphs) {
     errors.push(`gvar glyphCount (${glyphCount}) != maxp numGlyphs (${numGlyphs})`);
   }
-  for (const tag of ["HVAR", "MVAR", "VVAR"]) {
+  for (const tag of ["MVAR", "VVAR"]) {
     if (tables.has(tag)) {
       errors.push(`Variable font still contains unpatched '${tag}' table`);
+    }
+  }
+  const hvar = tables.get("HVAR");
+  if (hvar) {
+    if (hvar.byteLength < 20) {
+      errors.push(`Truncated HVAR table (${hvar.byteLength} bytes)`);
+    } else {
+      const hv = new DataView(hvar.buffer, hvar.byteOffset, hvar.byteLength);
+      const major = hv.getUint16(0, false);
+      const minor = hv.getUint16(2, false);
+      const ivsOff = hv.getUint32(4, false);
+      const advOff = hv.getUint32(8, false);
+      if (major !== 1 || minor !== 0) {
+        errors.push(`Unexpected HVAR version ${major}.${minor}`);
+      }
+      if (ivsOff === 0 || ivsOff >= hvar.byteLength) {
+        errors.push(`HVAR itemVariationStoreOffset (${ivsOff}) out of bounds`);
+      }
+      if (advOff >= hvar.byteLength) {
+        errors.push(`HVAR advanceWidthMappingOffset (${advOff}) out of bounds`);
+      }
     }
   }
   let prev = 0;
@@ -913,10 +1545,20 @@ export function appendEmptyGlyphsTtf(options: AppendEmptyGlyphsOptions): Appende
     ["post", post],
   ]);
 
+  const hvarOrig = tables.get("HVAR");
+  if (hvarOrig) {
+    replacedTables.set("HVAR", rebuildHvarTable(hvarOrig, numGlyphsBefore, addedMetrics));
+  }
+
   const gvarOrig = tables.get("gvar");
   let patchedGvar = false;
   if (gvarOrig) {
-    replacedTables.set("gvar", rebuildGvarTable(gvarOrig, addedMetrics.length));
+    replacedTables.set(
+      "gvar",
+      hvarOrig
+        ? rebuildGvarTable(gvarOrig, addedMetrics.length)
+        : rebuildGvarTableWithPhantoms(gvarOrig, tables, addedMetrics),
+    );
     patchedGvar = true;
   }
 
@@ -971,11 +1613,18 @@ function decodeNameBytes(platformId: number, bytes: Uint8Array): string {
   return new TextDecoder("latin1").decode(bytes);
 }
 
-function parseNameRecords(nameTable: Uint8Array): RawNameRecord[] {
+interface ParsedNameTable {
+  format: number;
+  records: RawNameRecord[];
+  langTags: Uint8Array[];
+}
+
+function parseNameTable(nameTable: Uint8Array): ParsedNameTable {
   if (nameTable.byteLength < 6) {
     throw new Error("Invalid name table: too short");
   }
   const view = new DataView(nameTable.buffer, nameTable.byteOffset, nameTable.byteLength);
+  const format = view.getUint16(0, false);
   const count = view.getUint16(2, false);
   const stringOffset = view.getUint16(4, false);
   const records: RawNameRecord[] = [];
@@ -1003,11 +1652,34 @@ function parseNameRecords(nameTable: Uint8Array): RawNameRecord[] {
       bytes: nameTable.slice(start, start + length),
     });
   }
-  return records;
+
+  const langTags: Uint8Array[] = [];
+  if (format === 1) {
+    const langTagPos = 6 + count * 12;
+    if (langTagPos + 2 <= nameTable.byteLength) {
+      const langTagCount = view.getUint16(langTagPos, false);
+      for (let i = 0; i < langTagCount; i += 1) {
+        const recOff = langTagPos + 2 + i * 4;
+        if (recOff + 4 > nameTable.byteLength) {
+          break;
+        }
+        const length = view.getUint16(recOff, false);
+        const offset = view.getUint16(recOff + 2, false);
+        const start = stringOffset + offset;
+        if (start + length > nameTable.byteLength) {
+          langTags.push(new Uint8Array(0));
+        } else {
+          langTags.push(nameTable.slice(start, start + length));
+        }
+      }
+    }
+  }
+
+  return { format, records, langTags };
 }
 
 export function extractFontName(nameTable: Uint8Array, targetNameId: number): string {
-  const records = parseNameRecords(nameTable);
+  const { records } = parseNameTable(nameTable);
   const preferred =
     records.find(
       (r) => r.nameId === targetNameId && r.platformId === 3 && r.languageId === 0x0409,
@@ -1020,7 +1692,9 @@ export function extractFontName(nameTable: Uint8Array, targetNameId: number): st
 
 export function rebuildNameTable(options: NameRewriteOptions): NameRewriteResult {
   const { nameTable, familyName, extraLabels } = options;
-  const records = parseNameRecords(nameTable);
+  const parsed = parseNameTable(nameTable);
+  const useFormat1 = parsed.format === 1 && parsed.langTags.length > 0;
+  const records = useFormat1 ? parsed.records : parsed.records.filter((r) => r.languageId < 0x8000);
   const subfamily = extractFontName(nameTable, 2) || "Regular";
   const psFamily = familyName.replace(/[^A-Za-z0-9]/g, "") || "TSFont";
   const psSubfamily = subfamily.replace(/[^A-Za-z0-9]/g, "") || "Regular";
@@ -1116,10 +1790,18 @@ export function rebuildNameTable(options: NameRewriteOptions): NameRewriteResult
     offsets.push(stringData.length);
     stringData.writeBytes(rec.bytes);
   }
+  const langTagOffsets: number[] = [];
+  if (useFormat1) {
+    for (const tagBytes of parsed.langTags) {
+      langTagOffsets.push(stringData.length);
+      stringData.writeBytes(tagBytes);
+    }
+  }
 
-  const stringStorageOffset = 6 + deduped.length * 12;
+  const langTagSectionBytes = useFormat1 ? 2 + parsed.langTags.length * 4 : 0;
+  const stringStorageOffset = 6 + deduped.length * 12 + langTagSectionBytes;
   const writer = new BinaryWriter(stringStorageOffset + stringData.length);
-  writer.writeUint16(0); // format 0
+  writer.writeUint16(useFormat1 ? 1 : 0);
   writer.writeUint16(deduped.length);
   writer.writeUint16(stringStorageOffset);
 
@@ -1134,6 +1816,14 @@ export function rebuildNameTable(options: NameRewriteOptions): NameRewriteResult
     writer.writeUint16(rec.nameId);
     writer.writeUint16(rec.bytes.byteLength);
     writer.writeUint16(offsets[i] ?? 0);
+  }
+  if (useFormat1) {
+    writer.writeUint16(parsed.langTags.length);
+    for (let i = 0; i < parsed.langTags.length; i += 1) {
+      const tagBytes = parsed.langTags[i];
+      writer.writeUint16(tagBytes?.byteLength ?? 0);
+      writer.writeUint16(langTagOffsets[i] ?? 0);
+    }
   }
   writer.writeBytes(stringData.toUint8Array());
 

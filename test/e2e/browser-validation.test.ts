@@ -279,9 +279,36 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       const readout = (await page.locator("#active-feature-readout").textContent()) ?? "";
       assert.ok(readout.includes('"ss01" 1'), `Expected ss01 feature readout, got "${readout}"`);
 
-      // Switch back to TypeScript tab and test Owl preset + custom hex color edit
+      // Verify Embed CSS keeps primary calt enabled globally and escapes quotes in family name
+      const embedCssJson = (await page.locator("#css-embed-code").textContent()) ?? "";
+      assert.match(
+        embedCssJson,
+        /pre, code, textarea \{[\s\S]*font-feature-settings: "calt" 1;/,
+        `Embed CSS should keep primary calt enabled globally:\n${embedCssJson}`,
+      );
+      assert.match(
+        embedCssJson,
+        /code\.lang-json \{[\s\S]*font-feature-settings: "calt" 0, "ss01" 1;/,
+      );
+      await page.locator("#family-name-input").fill('My "Quoted" Font');
+      const embedCssQuoted = (await page.locator("#css-embed-code").textContent()) ?? "";
+      assert.ok(
+        embedCssQuoted.includes('font-family: "My \\"Quoted\\" Font";'),
+        `Expected escaped quotes in Embed CSS, got:\n${embedCssQuoted}`,
+      );
+      await page.locator("#family-name-input").fill("JetBrains Mono TS");
+      await page.waitForFunction(
+        () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
+        undefined,
+        { timeout: 10_000 },
+      );
+
+      // Switch back to TypeScript tab and test Owl preset + immediate concurrent Download .woff2 click
       await page.locator('[data-lang-tab="typescript"]').click();
+      const raceDownloadPromise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator('[data-preset="owl"]').click();
+      await page.locator("#download-woff2-btn").click();
+      await raceDownloadPromise;
       await page.waitForFunction(
         () => document.querySelector("#compile-dot")?.getAttribute("data-state") === "ready",
         undefined,

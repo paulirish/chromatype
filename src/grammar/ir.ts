@@ -134,7 +134,12 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
     }
     const newGid = baseNumGlyphs + addedMetrics.length;
     const baseAdv = advances[baseGid] ?? monospaceAdvance;
-    addedMetrics.push({ name: `g${baseGid}.${suffix}`, advanceWidth: baseAdv, lsb: 0 });
+    addedMetrics.push({
+      name: `g${baseGid}.${suffix}`,
+      advanceWidth: baseAdv,
+      lsb: 0,
+      sourceGid: baseGid,
+    });
     variantMap.set(key, newGid);
     if (paletteIndex !== undefined && !emptyContourGids.has(baseGid)) {
       colrEntries.push({ baseGlyphId: newGid, layerGlyphId: baseGid, paletteIndex });

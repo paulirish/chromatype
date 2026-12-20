@@ -150,6 +150,7 @@ const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "modu
 let workerBusy = false;
 let pendingCompile = false;
 let compileDebounceTimer: ReturnType<typeof setTimeout> | undefined;
+let nextWorkerReqId = 0;
 let pendingWoff2ExportId: number | undefined;
 let dragDepth = 0;
 
@@ -186,24 +187,36 @@ function currentFeatureCss(): string {
   return `"calt" 0, "${tag}" 1`;
 }
 
+function escapeCssString(value: string): string {
+  return value
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"')
+    .replaceAll("\r", "\\d ")
+    .replaceAll("\n", "\\a ");
+}
+
 function renderEmbedCss(): void {
   const family = state.familyName.trim() || "JetBrains Mono TS";
+  const cssFamily = escapeCssString(family);
   const slug = slugifyFamily(family);
-  const featureCss = currentFeatureCss();
-  const extraRules =
-    state.languages.length > 1
-      ? `\n/* Optional secondary language (JSON via ss01) */\ncode.lang-json {\n  font-feature-settings: "calt" 0, "ss01" 1;\n}`
-      : "";
+  const extraRules = state.languages
+    .slice(1)
+    .map((langId, idx) => {
+      const tag = `ss${String(idx + 1).padStart(2, "0")}`;
+      const lang = getLanguage(langId);
+      return `\n/* Secondary language (${lang.shortName} via ${tag}) */\ncode.lang-${langId} {\n  font-feature-settings: "calt" 0, "${tag}" 1;\n}`;
+    })
+    .join("");
 
   el.cssEmbedCode.textContent = `@font-face {
-  font-family: "${family}";
+  font-family: "${cssFamily}";
   src: url("./${slug}.woff2") format("woff2");
   font-display: swap;
 }
 
 pre, code, textarea {
-  font-family: "${family}", monospace;
-  font-feature-settings: ${featureCss};
+  font-family: "${cssFamily}", monospace;
+  font-feature-settings: "calt" 1;
   font-palette: light;
 }
 
@@ -433,7 +446,8 @@ function sendCompileNow(): void {
   }
   workerBusy = true;
   pendingCompile = false;
-  state.latestBuildId += 1;
+  nextWorkerReqId += 1;
+  state.latestBuildId = nextWorkerReqId;
   state.lastWoff2 = undefined;
   setCompileStatus("busy", "Compiling…");
   const req: WorkerRequest = {
@@ -462,7 +476,8 @@ function loadFontBuffer(fileName: string, buffer: ArrayBuffer, isCustom: boolean
   clearDropzoneError();
   workerBusy = true;
   pendingCompile = false;
-  state.latestBuildId += 1;
+  nextWorkerReqId += 1;
+  state.latestBuildId = nextWorkerReqId;
   state.lastWoff2 = undefined;
   setCompileStatus("busy", `Patching ${fileName}…`);
   el.dropzoneHeadline.textContent = fileName;
@@ -574,12 +589,14 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
   }
 
   if (msg.type === "error") {
-    workerBusy = false;
     if (msg.id === pendingWoff2ExportId) {
       pendingWoff2ExportId = undefined;
       el.downloadWoff2Btn.disabled = false;
       el.downloadWoff2Btn.textContent = "Download .woff2";
+      el.exportTelemetry.textContent = `WOFF2 export failed: ${msg.message}`;
+      return;
     }
+    workerBusy = false;
     showDropzoneError(msg.message);
     if (pendingCompile) {
       sendCompileNow();
@@ -878,8 +895,8 @@ function wireControls(): void {
       );
       return;
     }
-    state.latestBuildId += 1;
-    pendingWoff2ExportId = state.latestBuildId;
+    nextWorkerReqId += 1;
+    pendingWoff2ExportId = nextWorkerReqId;
     el.downloadWoff2Btn.disabled = true;
     el.downloadWoff2Btn.textContent = "Compressing .woff2…";
     const copy = state.lastTtf.slice().buffer;

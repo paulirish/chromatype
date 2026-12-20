@@ -16,9 +16,8 @@
     "ts-font": "./dist/cli.js"
   },
   "files": [
-    "dist/index.js",
-    "dist/index.d.ts",
-    "dist/cli.js"
+    "dist/*.js",
+    "dist/*.d.ts"
   ],
   "scripts": {
     "build": "tsdown",
