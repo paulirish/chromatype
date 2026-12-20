@@ -77,7 +77,12 @@ export default defineConfig([
     copy: [
       { from: "web/index.html", to: "site" },
       { from: "web/style.css", to: "site" },
-      { from: "fonts/JetBrainsMono-Regular.ttf", to: "site", rename: "demo.ttf" },
+      { from: "fonts/JetBrainsMono-Regular.ttf", to: "site/fonts" },
+      { from: "fonts/FiraCode-Variable.ttf", to: "site/fonts" },
+      { from: "fonts/IBMPlexMono-Regular.ttf", to: "site/fonts" },
+      { from: "fonts/RobotoMono-Variable.ttf", to: "site/fonts" },
+      { from: "fonts/SourceCodePro-Variable.ttf", to: "site/fonts" },
+      { from: "fonts/Inconsolata-Variable.ttf", to: "site/fonts" },
     ],
   },
 ]);
