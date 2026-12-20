@@ -1,11 +1,11 @@
 import { LANGUAGES } from "../src/grammar/languages/index.ts";
-import { getThemePreset, THEME_PRESETS } from "../src/grammar/themes.ts";
+import { COLORED_BUCKETS, getThemePreset, THEME_PRESETS } from "../src/grammar/themes.ts";
 import type { ColoredBucket, ThemePreset } from "../src/grammar/themes.ts";
 import type { PatchFontOptions, PatchFontStats } from "../src/index.ts";
 import type { WorkerRequest, WorkerResponse } from "./worker.ts";
 
-type ViewMode = "dark" | "light" | "split";
-type Polarity = "dark" | "light";
+type SpecimenPolarity = "light" | "dark";
+type ChromePolarity = "light" | "dark";
 
 interface FontPreset {
   readonly id: string;
@@ -30,7 +30,7 @@ const COMPILE_FLASH_MS = 550;
 const IDLE_WOFF2_DELAY_MS = 280;
 const FAMILY_DEBOUNCE_MS = 120;
 
-const SWATCH_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn", "type", "num"];
+const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
 
 const FONT_PRESETS: readonly FontPreset[] = [
   {
@@ -126,8 +126,10 @@ interface AppState {
   languages: string[];
   activePreviewLang: string;
   themeId: string;
-  viewMode: ViewMode;
-  appPolarity: Polarity;
+  hoveredThemeId: string | null;
+  viewMode: SpecimenPolarity;
+  chromePolarity: ChromePolarity;
+  syntaxEnabled: boolean;
   fontSize: number;
   activeSampleId: string;
   sampleDirty: boolean;
@@ -149,6 +151,7 @@ interface AppState {
   uiCssRequestId: number;
   uiCssFontKey: string | null;
   fontSwapCounter: number;
+  idlePreloadScheduled: boolean;
 }
 
 function getEl<T extends HTMLElement>(id: string, ctor: abstract new () => T): T {
@@ -160,11 +163,13 @@ function getEl<T extends HTMLElement>(id: string, ctor: abstract new () => T): T
 }
 
 const dom = {
+  chromeThemeBtn: getEl("chrome-theme-btn", HTMLButtonElement),
   dropzone: getEl("dropzone", HTMLDivElement),
   fileInput: getEl("font-file-input", HTMLInputElement),
   chooseFontBtn: getEl("choose-font-btn", HTMLButtonElement),
-  dropzoneHeadline: getEl("dropzone-headline", HTMLDivElement),
-  dropzoneSubline: getEl("dropzone-subline", HTMLDivElement),
+  dropzoneHeadline: getEl("dropzone-headline", HTMLSpanElement),
+  dropzoneSubline: getEl("dropzone-subline", HTMLSpanElement),
+  deckAlerts: getEl("deck-alerts", HTMLDivElement),
   dropzoneError: getEl("dropzone-error", HTMLDivElement),
   dropzoneErrorText: getEl("dropzone-error-text", HTMLParagraphElement),
   dismissErrorBtn: getEl("dismiss-error-btn", HTMLButtonElement),
@@ -174,22 +179,25 @@ const dom = {
   dismissWarnBtn: getEl("dismiss-warn-btn", HTMLButtonElement),
   fontPresetGrid: getEl("font-preset-grid", HTMLDivElement),
   languageGrid: getEl("language-grid", HTMLDivElement),
-  langMultiHint: getEl("lang-multi-hint", HTMLParagraphElement),
+  langPackSummary: getEl("lang-pack-summary", HTMLSpanElement),
   themeGrid: getEl("theme-grid", HTMLDivElement),
+  themeMoreBtn: getEl("theme-more-btn", HTMLButtonElement),
+  themeMorePopover: getEl("theme-more-popover", HTMLDivElement),
   studioStage: getEl("studio-stage", HTMLElement),
-  stageLangTabs: getEl("stage-lang-tabs", HTMLDivElement),
-  sampleSelect: getEl("sample-select", HTMLSelectElement),
+  stageLangReadout: getEl("stage-lang-readout", HTMLSpanElement),
   resetSampleBtn: getEl("reset-sample-btn", HTMLButtonElement),
-  compileIndicator: getEl("compile-indicator", HTMLSpanElement),
-  compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
-  viewSelect: getEl("view-select", HTMLSelectElement),
+  syntaxToggleBtn: getEl("syntax-toggle-btn", HTMLButtonElement),
+  viewLightBtn: getEl("view-light-btn", HTMLButtonElement),
+  viewDarkBtn: getEl("view-dark-btn", HTMLButtonElement),
   sizeDecBtn: getEl("size-dec-btn", HTMLButtonElement),
   sizeIncBtn: getEl("size-inc-btn", HTMLButtonElement),
   sizeReadout: getEl("size-readout", HTMLSpanElement),
-  specimenGrid: getEl("specimen-grid", HTMLDivElement),
-  editorDark: getEl("editor-dark", HTMLTextAreaElement),
-  editorLight: getEl("editor-light", HTMLTextAreaElement),
+  specimenShell: getEl("specimen-shell", HTMLDivElement),
+  specimenPaletteReadout: getEl("specimen-palette-readout", HTMLSpanElement),
+  editor: getEl("editor", HTMLTextAreaElement),
   editableHint: getEl("editable-hint", HTMLSpanElement),
+  compileIndicator: getEl("compile-indicator", HTMLSpanElement),
+  compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
   familyNameInput: getEl("family-name-input", HTMLInputElement),
   sizeSummary: getEl("size-summary", HTMLSpanElement),
   copyCssBtn: getEl("copy-css-btn", HTMLButtonElement),
@@ -203,10 +211,9 @@ const dom = {
   dragOverlay: getEl("drag-overlay", HTMLDivElement),
 };
 
-function shortLangLabel(langId: string): string {
-  const lang = LANGUAGES.find((l) => l.id === langId);
-  return lang ? lang.shortName : langId;
-}
+const hoverPaletteStyle = document.createElement("style");
+hoverPaletteStyle.id = "theme-hover-palette";
+document.head.append(hoverPaletteStyle);
 
 const state: AppState = {
   activePresetId: FONT_PRESETS[0]?.id ?? "jetbrains-mono",
@@ -219,9 +226,11 @@ const state: AppState = {
   languages: ["typescript"],
   activePreviewLang: "typescript",
   themeId: "default",
-  viewMode: "split",
-  appPolarity: "light",
-  fontSize: 13,
+  hoveredThemeId: null,
+  viewMode: "light",
+  chromePolarity: "light",
+  syntaxEnabled: true,
+  fontSize: 15,
   activeSampleId: "ts-generics",
   sampleDirty: false,
   nextRequestId: 1,
@@ -242,9 +251,11 @@ const state: AppState = {
   uiCssRequestId: 0,
   uiCssFontKey: null,
   fontSwapCounter: 0,
+  idlePreloadScheduled: false,
 };
 
 const presetFontCache = new Map<string, ArrayBuffer>();
+const loadedLabelFonts = new Set<string>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
 let compileDebounceTimer: number | null = null;
@@ -270,6 +281,89 @@ function escapeCssString(value: string): string {
 
 function resolvedFamilyName(): string {
   return state.familyName.trim() || FALLBACK_FAMILY_NAME;
+}
+
+function langDisplayName(langId: string): string {
+  const lang = LANGUAGES.find((l) => l.id === langId);
+  return lang ? lang.name : langId;
+}
+
+function featureTagForLanguageIndex(index: number): string {
+  if (index === 0) {
+    return "calt";
+  }
+  return `ss${String(index).padStart(2, "0")}`;
+}
+
+function featureTagTooltip(tag: string): string {
+  if (tag === "calt") {
+    return 'OpenType "calt" (Contextual Alternates) — default language, active automatically when this font is used.';
+  }
+  return `OpenType "${tag}" (Stylistic Set) — packed in the same font. Activate in CSS with font-feature-settings: "calt" 0, "${tag}" 1.`;
+}
+
+function labelFontFamily(presetId: string): string {
+  return `ChromaTypeLabel_${presetId}`;
+}
+
+async function registerPresetLabelFont(presetId: string, bytes: ArrayBuffer): Promise<void> {
+  if (loadedLabelFonts.has(presetId)) {
+    return;
+  }
+  loadedLabelFonts.add(presetId);
+  try {
+    const face = new FontFace(labelFontFamily(presetId), bytes.slice(0));
+    await face.load();
+    document.fonts.add(face);
+    const btn = dom.fontPresetGrid.querySelector<HTMLButtonElement>(
+      `[data-font-preset="${presetId}"]`,
+    );
+    if (btn) {
+      btn.style.fontFamily = `"${labelFontFamily(presetId)}", var(--font-mono)`;
+    }
+  } catch {
+    loadedLabelFonts.delete(presetId);
+  }
+}
+
+function scheduleIdlePresetPreload(): void {
+  if (state.idlePreloadScheduled) {
+    return;
+  }
+  state.idlePreloadScheduled = true;
+
+  const runPreload = async (): Promise<void> => {
+    for (const preset of FONT_PRESETS) {
+      if (presetFontCache.has(preset.id)) {
+        const cached = presetFontCache.get(preset.id);
+        if (cached) {
+          await registerPresetLabelFont(preset.id, cached);
+        }
+        continue;
+      }
+      try {
+        const response = await fetch(preset.url);
+        if (!response.ok) {
+          continue;
+        }
+        const bytes = await response.arrayBuffer();
+        presetFontCache.set(preset.id, bytes);
+        await registerPresetLabelFont(preset.id, bytes);
+      } catch {
+        // Non-fatal: preset will still fetch on click
+      }
+    }
+  };
+
+  if (typeof globalThis.requestIdleCallback === "function") {
+    globalThis.requestIdleCallback(() => {
+      void runPreload();
+    });
+  } else {
+    globalThis.setTimeout(() => {
+      void runPreload();
+    }, 450);
+  }
 }
 
 function isCompilePending(): boolean {
@@ -324,6 +418,7 @@ function showCompileErrorIndicator(): void {
 }
 
 function hideDropzoneAlerts(): void {
+  dom.deckAlerts.hidden = true;
   dom.dropzoneError.hidden = true;
   dom.dropzoneErrorText.textContent = "";
   dom.propWarning.hidden = true;
@@ -336,6 +431,7 @@ function showDropzoneError(message: string): void {
   state.pendingProportionalFile = null;
   dom.dropzoneErrorText.textContent = message;
   dom.dropzoneError.hidden = false;
+  dom.deckAlerts.hidden = false;
   dom.dropzone.dataset.state = "error";
 }
 
@@ -344,6 +440,7 @@ function showProportionalWarning(fileName: string, bytes: ArrayBuffer, message: 
   state.pendingProportionalFile = { fileName, bytes };
   dom.propWarningText.textContent = message;
   dom.propWarning.hidden = false;
+  dom.deckAlerts.hidden = false;
   dom.dropzone.dataset.state = "error";
 }
 
@@ -353,18 +450,20 @@ function renderDropzoneState(): void {
 
   if (isCustom) {
     dom.dropzoneHeadline.textContent = state.activeFileName;
-    dom.dropzoneSubline.textContent = `${state.activeFormat.toUpperCase()} · Custom font`;
+    dom.dropzoneSubline.textContent = state.activeFormat.toUpperCase();
     if (state.activeIsProportionalOverride) {
       const pill = document.createElement("span");
       pill.className = "prop-pill";
       pill.textContent = "Proportional";
       dom.dropzoneSubline.append(pill);
     }
-    dom.chooseFontBtn.textContent = "Replace";
+    dom.dropzoneSubline.hidden = false;
+    dom.chooseFontBtn.hidden = false;
   } else {
-    dom.dropzoneHeadline.textContent = "Drop .ttf or .woff2";
-    dom.dropzoneSubline.textContent = "or use your own font";
-    dom.chooseFontBtn.textContent = "Browse";
+    dom.dropzoneHeadline.textContent = "Drop .ttf / .woff2";
+    dom.dropzoneSubline.textContent = "";
+    dom.dropzoneSubline.hidden = true;
+    dom.chooseFontBtn.hidden = true;
   }
 }
 
@@ -373,22 +472,16 @@ function renderFontPresets(loadingPresetId: string | null = null): void {
   for (const preset of FONT_PRESETS) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "tile-btn";
+    btn.className = "font-strip-btn";
     btn.dataset.fontPreset = preset.id;
     btn.setAttribute("aria-pressed", String(state.activePresetId === preset.id));
     if (loadingPresetId === preset.id) {
       btn.dataset.loading = "true";
     }
-
-    const label = document.createElement("span");
-    label.className = "tile-label";
-    label.textContent = preset.label;
-
-    const dot = document.createElement("span");
-    dot.className = "font-tile-dot";
-    dot.setAttribute("aria-hidden", "true");
-
-    btn.append(label, dot);
+    if (loadedLabelFonts.has(preset.id)) {
+      btn.style.fontFamily = `"${labelFontFamily(preset.id)}", var(--font-mono)`;
+    }
+    btn.textContent = preset.label;
     btn.addEventListener("click", () => {
       void selectFontPreset(preset);
     });
@@ -396,55 +489,142 @@ function renderFontPresets(loadingPresetId: string | null = null): void {
   }
 }
 
-function featureTagForLanguageIndex(index: number): string {
-  if (index === 0) {
-    return "calt";
-  }
-  return `ss${String(index).padStart(2, "0")}`;
-}
-
 function renderLanguageGrid(): void {
   dom.languageGrid.replaceChildren();
+  const nextExtraTag = featureTagForLanguageIndex(state.languages.length);
+  const primaryLangName = langDisplayName(state.languages[0] ?? "typescript");
+
   for (const lang of LANGUAGES) {
     const idx = state.languages.indexOf(lang.id);
-    const checked = idx !== -1;
-    const isLastChecked = checked && state.languages.length === 1;
+    const packed = idx !== -1;
+    const isActivePreview = packed && state.activePreviewLang === lang.id;
+    const isSole = packed && state.languages.length === 1;
+    const tag = packed ? featureTagForLanguageIndex(idx) : null;
 
-    const label = document.createElement("label");
-    label.className = "lang-tile";
-    label.dataset.checked = String(checked);
-    label.dataset.langOption = lang.id;
+    const pill = document.createElement("div");
+    pill.className = "lang-pill";
+    pill.dataset.langOption = lang.id;
+    pill.dataset.packed = String(packed);
+    pill.dataset.activePreview = String(isActivePreview);
+    pill.dataset.sole = String(isSole);
 
-    const left = document.createElement("span");
-    left.className = "lang-tile-left";
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.id = `lang-${lang.id}-checkbox`;
-    input.checked = checked;
-    input.disabled = isLastChecked;
-    input.addEventListener("change", () => {
-      toggleLanguage(lang.id, input.checked);
-    });
-
-    const name = document.createElement("span");
-    name.className = "tile-label";
-    name.textContent = lang.shortName;
-
-    left.append(input, name);
-    label.append(left);
-
-    if (checked) {
-      const tag = document.createElement("span");
-      tag.className = "lang-tag";
-      tag.textContent = featureTagForLanguageIndex(idx);
-      label.append(tag);
+    const mainBtn = document.createElement("button");
+    mainBtn.type = "button";
+    mainBtn.className = "lang-pill-main";
+    mainBtn.dataset.langSelect = lang.id;
+    mainBtn.setAttribute("aria-pressed", String(isActivePreview));
+    if (packed && tag) {
+      mainBtn.title = isActivePreview
+        ? `Previewing ${lang.name} (${tag}). ${featureTagTooltip(tag)}`
+        : `Preview ${lang.name} (${tag}) in the editor. ${featureTagTooltip(tag)}`;
+    } else {
+      mainBtn.title = `Switch to ${lang.name} as the primary (calt) language, or click + to pack it alongside ${primaryLangName}.`;
     }
 
-    dom.languageGrid.append(label);
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = lang.shortName;
+    mainBtn.append(nameSpan);
+
+    if (packed && tag) {
+      const tagSpan = document.createElement("span");
+      tagSpan.className = "lang-pill-tag";
+      tagSpan.textContent = tag;
+      tagSpan.title = featureTagTooltip(tag);
+      mainBtn.append(tagSpan);
+    }
+
+    mainBtn.addEventListener("click", () => {
+      selectLanguagePrimaryOrPreview(lang.id);
+    });
+
+    const cartBtn = document.createElement("button");
+    cartBtn.type = "button";
+    cartBtn.className = "lang-pill-cart";
+    cartBtn.dataset.langCart = lang.id;
+    if (packed) {
+      cartBtn.textContent = "×";
+      cartBtn.setAttribute("aria-label", `Remove ${lang.name} from font pack`);
+      cartBtn.title = `Remove ${lang.name} from this font pack`;
+    } else {
+      cartBtn.textContent = "+";
+      cartBtn.setAttribute("aria-label", `Add ${lang.name} to font pack`);
+      cartBtn.title = `Pack ${lang.name} into this font as OpenType ${nextExtraTag} (Stylistic Set) — ship multiple languages in one .woff2`;
+    }
+    cartBtn.addEventListener("click", () => {
+      toggleLanguageInPack(lang.id, !packed);
+    });
+
+    pill.append(mainBtn, cartBtn);
+    dom.languageGrid.append(pill);
   }
 
-  dom.langMultiHint.hidden = state.languages.length < 2;
+  if (state.languages.length > 1) {
+    dom.langPackSummary.textContent = `${String(state.languages.length)} packed`;
+  } else {
+    dom.langPackSummary.textContent = "Click + to pack more";
+  }
+}
+
+function buildThemeSwatch(preset: ThemePreset): HTMLSpanElement {
+  const swatch = document.createElement("span");
+  swatch.className = "theme-dual-swatch";
+  swatch.setAttribute("aria-hidden", "true");
+
+  const darkHalf = document.createElement("span");
+  darkHalf.className = "theme-swatch-half";
+  darkHalf.style.backgroundColor = preset.darkBg;
+  for (const bucket of SWATCH_BAR_BUCKETS) {
+    const bar = document.createElement("span");
+    bar.className = "theme-swatch-bar";
+    bar.style.backgroundColor = preset.dark[bucket];
+    darkHalf.append(bar);
+  }
+
+  const lightHalf = document.createElement("span");
+  lightHalf.className = "theme-swatch-half";
+  lightHalf.style.backgroundColor = preset.lightBg;
+  for (const bucket of SWATCH_BAR_BUCKETS) {
+    const bar = document.createElement("span");
+    bar.className = "theme-swatch-bar";
+    bar.style.backgroundColor = preset.light[bucket];
+    lightHalf.append(bar);
+  }
+
+  swatch.append(darkHalf, lightHalf);
+  return swatch;
+}
+
+function applyThemeSurfaces(preset: ThemePreset): void {
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty("--pane-bg-dark", preset.darkBg);
+  rootStyle.setProperty("--pane-fg-dark", preset.darkFg);
+  rootStyle.setProperty("--pane-bg-light", preset.lightBg);
+  rootStyle.setProperty("--pane-fg-light", preset.lightFg);
+}
+
+function applyThemeHoverPreview(themeId: string | null): void {
+  state.hoveredThemeId = themeId;
+  if (!themeId || themeId === state.themeId || !state.activeFontFace) {
+    hoverPaletteStyle.textContent = "";
+    dom.specimenShell.dataset.hoverTheme = "false";
+    applyThemeSurfaces(getThemePreset(state.themeId));
+    return;
+  }
+
+  const preset = getThemePreset(themeId);
+  const colors = state.viewMode === "dark" ? preset.dark : preset.light;
+  const overrides = COLORED_BUCKETS.map((bucket, idx) => `${String(idx)} ${colors[bucket]}`).join(
+    ", ",
+  );
+  hoverPaletteStyle.textContent = [
+    "@font-palette-values --chromatype-hover {",
+    `  font-family: "${state.activeFontFace.family}";`,
+    `  base-palette: ${state.viewMode === "dark" ? "0" : "1"};`,
+    `  override-colors: ${overrides};`,
+    "}",
+  ].join("\n");
+  applyThemeSurfaces(preset);
+  dom.specimenShell.dataset.hoverTheme = "true";
 }
 
 function renderThemeGrid(): void {
@@ -453,28 +633,27 @@ function renderThemeGrid(): void {
     const selected = preset.id === state.themeId;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "tile-btn theme-tile";
+    btn.className = "theme-chip";
     btn.setAttribute("role", "radio");
     btn.dataset.preset = preset.id;
     btn.setAttribute("aria-checked", String(selected));
+    btn.title = `${preset.name} — hover to preview live, click to bake into CPAL v1`;
 
-    const label = document.createElement("span");
-    label.className = "tile-label";
-    label.textContent = preset.name;
+    const name = document.createElement("span");
+    name.className = "theme-chip-name";
+    name.textContent = preset.name;
 
-    const bar = document.createElement("span");
-    bar.className = "theme-bar";
-    bar.setAttribute("aria-hidden", "true");
-    const colors = state.appPolarity === "dark" ? preset.dark : preset.light;
-    for (const bucket of SWATCH_BUCKETS) {
-      const seg = document.createElement("span");
-      seg.className = "theme-bar-seg";
-      seg.style.backgroundColor = colors[bucket];
-      bar.append(seg);
-    }
-
-    btn.append(label, bar);
+    btn.append(buildThemeSwatch(preset), name);
+    btn.addEventListener("mouseenter", () => {
+      applyThemeHoverPreview(preset.id);
+    });
+    btn.addEventListener("mouseleave", () => {
+      if (state.hoveredThemeId === preset.id) {
+        applyThemeHoverPreview(null);
+      }
+    });
     btn.addEventListener("click", () => {
+      applyThemeHoverPreview(null);
       if (state.themeId === preset.id) {
         return;
       }
@@ -487,36 +666,15 @@ function renderThemeGrid(): void {
   }
 }
 
-function applyThemeSurfaces(preset: ThemePreset): void {
-  const rootStyle = document.documentElement.style;
-  rootStyle.setProperty("--pane-bg-dark", preset.darkBg);
-  rootStyle.setProperty("--pane-fg-dark", preset.darkFg);
-  rootStyle.setProperty("--pane-bg-light", preset.lightBg);
-  rootStyle.setProperty("--pane-fg-light", preset.lightFg);
-}
-
-function applyViewMode(mode: ViewMode): void {
-  state.viewMode = mode;
-  dom.specimenGrid.dataset.view = mode;
-  if (mode === "dark" || mode === "light") {
-    state.appPolarity = mode;
-    document.documentElement.dataset.theme = mode;
-  } else {
-    document.documentElement.dataset.theme = state.appPolarity;
-  }
-
-  dom.viewSelect.value = mode;
-  renderThemeGrid();
-}
-
-function applyFontSize(size: number): void {
-  const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
-  state.fontSize = clamped;
-  dom.sizeReadout.textContent = String(clamped);
-  document.documentElement.style.setProperty("--preview-font-size", `${String(clamped)}px`);
+function activeFeatureTag(): string {
+  const idx = state.languages.indexOf(state.activePreviewLang);
+  return featureTagForLanguageIndex(idx >= 0 ? idx : 0);
 }
 
 function activeFeatureCssValue(): string {
+  if (!state.syntaxEnabled) {
+    return '"calt" 0';
+  }
   const idx = state.languages.indexOf(state.activePreviewLang);
   if (idx <= 0) {
     return '"calt" 1';
@@ -525,47 +683,51 @@ function activeFeatureCssValue(): string {
   return `"calt" 0, "${tag}" 1`;
 }
 
-function renderStageLanguageTabs(): void {
-  dom.stageLangTabs.replaceChildren();
-  if (state.languages.length < 2) {
-    dom.stageLangTabs.hidden = true;
-    document.documentElement.style.setProperty("--preview-features", activeFeatureCssValue());
-    return;
-  }
+function renderStageHeaderState(): void {
+  const tag = activeFeatureTag();
+  const cssVal = activeFeatureCssValue();
+  const langName = langDisplayName(state.activePreviewLang);
 
-  dom.stageLangTabs.hidden = false;
-  state.languages.forEach((langId, idx) => {
-    const selected = langId === state.activePreviewLang;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "seg-btn";
-    btn.setAttribute("role", "tab");
-    btn.dataset.langTab = langId;
-    btn.setAttribute("aria-selected", String(selected));
-    btn.title = `${shortLangLabel(langId)} (${featureTagForLanguageIndex(idx)})`;
-    btn.textContent = shortLangLabel(langId);
+  dom.stageLangReadout.replaceChildren();
+  const nameEl = document.createElement("span");
+  nameEl.textContent = langName;
 
-    btn.addEventListener("click", () => {
-      selectPreviewLanguage(langId);
-    });
-    dom.stageLangTabs.append(btn);
-    if (selected) {
-      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  });
+  const codeEl = document.createElement("code");
+  codeEl.className = "stage-feature-code";
+  codeEl.textContent = state.syntaxEnabled
+    ? `font-feature-settings: ${cssVal}`
+    : `font-feature-settings: "calt" 0 (original monochrome font)`;
+  codeEl.title = featureTagTooltip(tag);
 
-  document.documentElement.style.setProperty("--preview-features", activeFeatureCssValue());
+  dom.stageLangReadout.append(nameEl, codeEl);
+
+  dom.syntaxToggleBtn.setAttribute("aria-pressed", String(state.syntaxEnabled));
+  dom.syntaxToggleBtn.textContent = `Syntax (${tag}): ${state.syntaxEnabled ? "On" : "Off"}`;
+
+  document.documentElement.style.setProperty("--preview-features", cssVal);
 }
 
-function populateSampleSelect(): void {
-  dom.sampleSelect.replaceChildren();
-  for (const sample of SAMPLES) {
-    const opt = document.createElement("option");
-    opt.value = sample.id;
-    opt.textContent = sample.label;
-    dom.sampleSelect.append(opt);
+function applyViewMode(mode: SpecimenPolarity): void {
+  state.viewMode = mode;
+  dom.specimenShell.dataset.view = mode;
+  dom.viewLightBtn.setAttribute("aria-pressed", String(mode === "light"));
+  dom.viewDarkBtn.setAttribute("aria-pressed", String(mode === "dark"));
+  dom.specimenPaletteReadout.textContent = `font-palette: ${mode}`;
+  if (state.hoveredThemeId) {
+    applyThemeHoverPreview(state.hoveredThemeId);
   }
-  dom.sampleSelect.value = state.activeSampleId;
+}
+
+function applyChromePolarity(polarity: ChromePolarity): void {
+  state.chromePolarity = polarity;
+  document.documentElement.dataset.theme = polarity;
+}
+
+function applyFontSize(size: number): void {
+  const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
+  state.fontSize = clamped;
+  dom.sizeReadout.textContent = `${String(clamped)}px`;
+  document.documentElement.style.setProperty("--preview-font-size", `${String(clamped)}px`);
 }
 
 function loadSample(sampleId: string): void {
@@ -575,23 +737,56 @@ function loadSample(sampleId: string): void {
   }
   state.activeSampleId = sample.id;
   state.sampleDirty = false;
-  dom.sampleSelect.value = sample.id;
   dom.resetSampleBtn.hidden = true;
-  dom.editorDark.value = sample.code;
-  dom.editorLight.value = sample.code;
+  dom.editor.value = sample.code;
 }
 
-function selectPreviewLanguage(langId: string): void {
-  if (!state.languages.includes(langId)) {
-    return;
-  }
-  state.activePreviewLang = langId;
-  renderStageLanguageTabs();
-
+function loadSampleForLanguage(langId: string): void {
   const matchingSample = SAMPLES.find((s) => s.languageId === langId);
   if (matchingSample && !state.sampleDirty) {
     loadSample(matchingSample.id);
   }
+}
+
+function selectLanguagePrimaryOrPreview(langId: string): void {
+  if (state.languages.includes(langId)) {
+    state.activePreviewLang = langId;
+    loadSampleForLanguage(langId);
+    renderLanguageGrid();
+    renderStageHeaderState();
+    return;
+  }
+
+  // Single-click on an unpacked language switches directly to that language as primary calt
+  state.languages = [langId];
+  state.activePreviewLang = langId;
+  loadSampleForLanguage(langId);
+  renderLanguageGrid();
+  renderStageHeaderState();
+  triggerCompile();
+}
+
+function toggleLanguageInPack(langId: string, add: boolean): void {
+  if (add) {
+    if (!state.languages.includes(langId)) {
+      state.languages = [...state.languages, langId];
+    }
+    state.activePreviewLang = langId;
+    loadSampleForLanguage(langId);
+  } else {
+    if (state.languages.length <= 1) {
+      return;
+    }
+    state.languages = state.languages.filter((id) => id !== langId);
+    if (!state.languages.includes(state.activePreviewLang)) {
+      state.activePreviewLang = state.languages[0] ?? "typescript";
+      loadSampleForLanguage(state.activePreviewLang);
+    }
+  }
+
+  renderLanguageGrid();
+  renderStageHeaderState();
+  triggerCompile();
 }
 
 function renderSizeSummary(): void {
@@ -606,14 +801,14 @@ function renderSizeSummary(): void {
     if (state.baselineWoff2Bytes && state.baselineWoff2Bytes > 0) {
       const baseKb = Math.round(state.baselineWoff2Bytes / 1024);
       const deltaKb = Math.round((state.lastWoff2.byteLength - state.baselineWoff2Bytes) / 1024);
-      const sign = deltaKb > 0 ? "+" : "";
-      const deltaStr = deltaKb === 0 ? "±0 KB" : `${sign}${String(deltaKb)} KB`;
-      dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2 (${deltaStr})`;
+      const visibleDelta = deltaKb <= 0 ? "~0 KB added" : `+${String(deltaKb)} KB`;
+      const exactDelta = deltaKb === 0 ? "±0 KB" : `${deltaKb > 0 ? "+" : ""}${String(deltaKb)} KB`;
+      dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2 (${visibleDelta})`;
       const compressPart =
         state.lastWoff2CompressMs !== null
           ? ` · WOFF2 compressed in ${String(Math.round(state.lastWoff2CompressMs))} ms`
           : "";
-      dom.sizeSummary.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${deltaStr}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
+      dom.sizeSummary.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${exactDelta}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
       return;
     }
     dom.sizeSummary.textContent = `${String(outKb)} KB WOFF2`;
@@ -682,7 +877,6 @@ function syncCssDrawerHighlighting(): void {
     return;
   }
 
-  // CSS isn't packed in the user's current font — compile a tiny CSS-only FontFace for the drawer
   const wantKey = `${state.activePresetId ?? state.activeFileName}:${state.themeId}`;
   if (state.uiCssFontFace && state.uiCssFontKey === wantKey) {
     document.documentElement.style.setProperty(
@@ -774,6 +968,15 @@ function scheduleDebouncedCompile(delayMs: number): void {
   }, delayMs);
 }
 
+interface PendingLoadMeta {
+  presetId: string | null;
+  fileName: string;
+  rawBytes: ArrayBuffer;
+  allowProportional: boolean;
+}
+
+const pendingLoadMeta = new Map<number, PendingLoadMeta>();
+
 function loadFontBuffer(
   fileName: string,
   bytes: ArrayBuffer,
@@ -784,7 +987,6 @@ function loadFontBuffer(
     allowProportional?: boolean;
   },
 ): void {
-  // COV-R3: Cancel any stale debounced compile before loading a new font source
   clearCompileDebounce();
   clearIdleWoff2Timer();
 
@@ -832,15 +1034,6 @@ function loadFontBuffer(
   worker.postMessage(req, [transferBytes]);
 }
 
-interface PendingLoadMeta {
-  presetId: string | null;
-  fileName: string;
-  rawBytes: ArrayBuffer;
-  allowProportional: boolean;
-}
-
-const pendingLoadMeta = new Map<number, PendingLoadMeta>();
-
 async function selectFontPreset(preset: FontPreset): Promise<void> {
   hideDropzoneAlerts();
   let cached = presetFontCache.get(preset.id);
@@ -861,6 +1054,7 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
     }
   }
 
+  void registerPresetLabelFont(preset.id, cached);
   state.activePresetId = preset.id;
   state.activeIsProportionalOverride = false;
   if (!state.familyTouched) {
@@ -874,35 +1068,6 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
     defaultFamily: preset.defaultFamily,
     baselineWoff2Bytes: preset.baselineWoff2Bytes,
   });
-}
-
-function toggleLanguage(langId: string, checked: boolean): void {
-  if (checked) {
-    if (!state.languages.includes(langId)) {
-      state.languages = [...state.languages, langId];
-    }
-    state.activePreviewLang = langId;
-    const matchingSample = SAMPLES.find((s) => s.languageId === langId);
-    if (matchingSample && !state.sampleDirty) {
-      loadSample(matchingSample.id);
-    }
-  } else {
-    if (state.languages.length <= 1) {
-      return;
-    }
-    state.languages = state.languages.filter((id) => id !== langId);
-    if (!state.languages.includes(state.activePreviewLang)) {
-      state.activePreviewLang = state.languages[0] ?? "typescript";
-      const matchingSample = SAMPLES.find((s) => s.languageId === state.activePreviewLang);
-      if (matchingSample && !state.sampleDirty) {
-        loadSample(matchingSample.id);
-      }
-    }
-  }
-
-  renderLanguageGrid();
-  renderStageLanguageTabs();
-  triggerCompile();
 }
 
 function triggerFileDownload(bytes: Uint8Array, fileName: string, mime: string): void {
@@ -992,7 +1157,6 @@ async function applyCompiledResult(
     return;
   }
 
-  // COV-R3: Always clear stale dropzone error/warning alerts on a successful compile
   hideDropzoneAlerts();
 
   const ttfBytes = new Uint8Array(msg.ttf);
@@ -1014,6 +1178,9 @@ async function applyCompiledResult(
   );
   if (prevFace) {
     document.fonts.delete(prevFace);
+  }
+  if (state.hoveredThemeId) {
+    applyThemeHoverPreview(state.hoveredThemeId);
   }
 
   if (loadMeta) {
@@ -1044,8 +1211,8 @@ async function applyCompiledResult(
 
   renderSizeSummary();
   renderEmbedCss();
+  scheduleIdlePresetPreload();
 
-  // Flush any downloads deferred while this compile was running (COV-R2)
   if (state.pendingTtfAfterCompile) {
     state.pendingTtfAfterCompile = false;
     triggerFileDownload(ttfBytes, `${slugifyFileName(resolvedFamilyName())}.ttf`, "font/ttf");
@@ -1163,17 +1330,18 @@ async function handleUploadedFile(file: File): Promise<void> {
 }
 
 function wireEvents(): void {
+  // Header page chrome light/dark toggle (decoupled from specimen polarity)
+  dom.chromeThemeBtn.addEventListener("click", () => {
+    applyChromePolarity(state.chromePolarity === "light" ? "dark" : "light");
+  });
+
   // Dropzone & file input
   dom.chooseFontBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     dom.fileInput.click();
   });
 
-  dom.dropzone.addEventListener("click", (e) => {
-    const target = e.target;
-    if (target instanceof HTMLElement && target.closest(".inline-alert")) {
-      return;
-    }
+  dom.dropzone.addEventListener("click", () => {
     dom.fileInput.click();
   });
 
@@ -1185,20 +1353,17 @@ function wireEvents(): void {
     }
   });
 
-  dom.dismissErrorBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.dismissErrorBtn.addEventListener("click", () => {
     hideDropzoneAlerts();
     renderDropzoneState();
   });
 
-  dom.dismissWarnBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.dismissWarnBtn.addEventListener("click", () => {
     hideDropzoneAlerts();
     renderDropzoneState();
   });
 
-  dom.patchAnywayBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.patchAnywayBtn.addEventListener("click", () => {
     const pending = state.pendingProportionalFile;
     if (!pending) {
       return;
@@ -1245,59 +1410,38 @@ function wireEvents(): void {
     }
   });
 
-  // Stage view mode select (Split / Light / Dark)
-  dom.viewSelect.addEventListener("change", () => {
-    const view = dom.viewSelect.value;
-    if (view === "dark" || view === "light" || view === "split") {
-      applyViewMode(view);
-    }
+  // Theme "More?" popover aria-expanded sync
+  dom.themeMorePopover.addEventListener("toggle", () => {
+    dom.themeMoreBtn.setAttribute(
+      "aria-expanded",
+      String(dom.themeMorePopover.matches(":popover-open")),
+    );
   });
+
+  // X-ray Syntax On/Off toggle (0 ms CSS toggle, no recompile)
+  dom.syntaxToggleBtn.addEventListener("click", () => {
+    state.syntaxEnabled = !state.syntaxEnabled;
+    renderStageHeaderState();
+  });
+
+  // Light | Dark specimen segmented toggle
+  dom.viewLightBtn.addEventListener("click", () => applyViewMode("light"));
+  dom.viewDarkBtn.addEventListener("click", () => applyViewMode("dark"));
 
   // Font size stepper
   dom.sizeDecBtn.addEventListener("click", () => applyFontSize(state.fontSize - 1));
   dom.sizeIncBtn.addEventListener("click", () => applyFontSize(state.fontSize + 1));
 
-  // Sample picker + synced dark/light editors (input + scroll)
-  dom.sampleSelect.addEventListener("change", () => {
-    const sample = SAMPLES.find((s) => s.id === dom.sampleSelect.value);
-    if (!sample) {
-      return;
-    }
-    loadSample(sample.id);
-    if (state.languages.includes(sample.languageId)) {
-      state.activePreviewLang = sample.languageId;
-      renderStageLanguageTabs();
-    } else {
-      toggleLanguage(sample.languageId, true);
-    }
-  });
-
+  // Editor live input & reset
   dom.resetSampleBtn.addEventListener("click", () => {
     loadSample(state.activeSampleId);
   });
 
-  const onEditorInput = (source: HTMLTextAreaElement, peer: HTMLTextAreaElement): void => {
-    peer.value = source.value;
+  dom.editor.addEventListener("input", () => {
     state.sampleDirty = true;
     dom.resetSampleBtn.hidden = false;
     dom.editableHint.dataset.faded = "true";
-  };
-
-  let syncingScroll = false;
-  const onEditorScroll = (source: HTMLTextAreaElement, peer: HTMLTextAreaElement): void => {
-    if (syncingScroll) {
-      return;
-    }
-    syncingScroll = true;
-    peer.scrollTop = source.scrollTop;
-    peer.scrollLeft = source.scrollLeft;
-    syncingScroll = false;
-  };
-
-  dom.editorDark.addEventListener("input", () => onEditorInput(dom.editorDark, dom.editorLight));
-  dom.editorLight.addEventListener("input", () => onEditorInput(dom.editorLight, dom.editorDark));
-  dom.editorDark.addEventListener("scroll", () => onEditorScroll(dom.editorDark, dom.editorLight));
-  dom.editorLight.addEventListener("scroll", () => onEditorScroll(dom.editorLight, dom.editorDark));
+  });
 
   // Inline output family name
   dom.familyNameInput.addEventListener("input", () => {
@@ -1307,7 +1451,7 @@ function wireEvents(): void {
     scheduleDebouncedCompile(FAMILY_DEBOUNCE_MS);
   });
 
-  // Copy CSS (with plain-HTTP fallback when navigator.clipboard is unavailable) + collapsible drawer
+  // Copy CSS (with plain-HTTP fallback when navigator.clipboard is unavailable)
   const copyTextToClipboard = async (text: string): Promise<boolean> => {
     if (navigator.clipboard?.writeText) {
       try {
@@ -1338,7 +1482,7 @@ function wireEvents(): void {
     });
   });
 
-  // Split Download Button + Popover Menu (COV-R2: flush debounce & defer downloads while compile active)
+  // Split Download Button + Popover Menu
   const closeDownloadMenu = (): void => {
     if (dom.downloadMenu.matches(":popover-open")) {
       dom.downloadMenu.hidePopover();
@@ -1402,14 +1546,15 @@ function wireEvents(): void {
 
 function init(): void {
   applyThemeSurfaces(getThemePreset(state.themeId));
+  applyChromePolarity(state.chromePolarity);
   applyViewMode(state.viewMode);
   applyFontSize(state.fontSize);
-  populateSampleSelect();
   loadSample(state.activeSampleId);
   renderDropzoneState();
   renderFontPresets();
+  renderThemeGrid();
   renderLanguageGrid();
-  renderStageLanguageTabs();
+  renderStageHeaderState();
   renderEmbedCss();
   wireEvents();
 

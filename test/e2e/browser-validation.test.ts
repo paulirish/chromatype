@@ -399,26 +399,44 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       );
       assert.ok(buildMs < 500, `Demo compile took ${buildMs}ms (expected < 500ms)`);
 
-      // Verify clean UI invariants: Light + Split defaults, compile timing pill, zero trace.cafe / hex inputs
+      // Verify clean UI invariants: Light default, compile timing, X-ray toggle, More? popover, zero Keynote focus
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
-      assert.equal(await page.locator("#specimen-grid").getAttribute("data-view"), "split");
+      assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "light");
       const compileText = (await page.locator("#compile-indicator").textContent()) ?? "";
       assert.match(compileText, /Built in \d+ ms/);
-      const sampleLabels = await page.locator("#sample-select option").allTextContents();
-      assert.equal(
-        sampleLabels.some((s) => /trace\.cafe/i.test(s)),
-        false,
-        "trace.cafe sample should be removed",
-      );
       const bodyText = (await page.locator("body").textContent()) ?? "";
       assert.ok(!bodyText.includes("Monospace ✓"), "Monospace ✓ badge should be removed");
+      assert.ok(!bodyText.includes("Keynote"), "Keynote focus should be removed");
       assert.equal(await page.locator('input[type="color"]').count(), 0);
       assert.ok(bodyText.includes("Heikki Lotvonen"), "Footer should credit Heikki Lotvonen");
 
-      // Verify synced live <textarea> editing across Split view
-      await page.locator("#editor-dark").fill("const liveTest = 123; // synced");
-      const lightVal = await page.locator("#editor-light").inputValue();
-      assert.equal(lightVal, "const liveTest = 123; // synced");
+      // Verify X-ray Syntax toggle flips font-feature-settings to "calt" 0 without recompiling
+      await page.locator("#syntax-toggle-btn").click();
+      assert.equal(await page.locator("#syntax-toggle-btn").getAttribute("aria-pressed"), "false");
+      assert.equal(
+        await page.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue("--preview-features").trim(),
+        ),
+        '"calt" 0',
+      );
+      await page.locator("#syntax-toggle-btn").click();
+      assert.equal(await page.locator("#syntax-toggle-btn").getAttribute("aria-pressed"), "true");
+
+      // Verify Light / Dark specimen toggle works cleanly without changing page chrome
+      await page.locator("#view-dark-btn").click();
+      assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "dark");
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+      await page.locator("#view-light-btn").click();
+      assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "light");
+
+      // Verify "More?" theme popover opens and closes cleanly
+      await page.locator("#theme-more-btn").click();
+      assert.equal(await page.locator("#theme-more-popover").isVisible(), true);
+      await page.keyboard.press("Escape");
+
+      // Verify live <textarea> editing in single-pane stage
+      await page.locator("#editor").fill("const liveTest = 123; // editable");
+      assert.equal(await page.locator("#editor").inputValue(), "const liveTest = 123; // editable");
 
       // Switch preset font (Fira Code) and verify compile completes cleanly
       await page.locator('[data-font-preset="fira-code"]').click();
@@ -431,9 +449,9 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         { timeout: 10_000 },
       );
 
-      // Verify multi-language packing (JSON ss01) + immediate concurrent Download .woff2 & .ttf (COV-R2)
+      // Verify shopping-cart "+" packs JSON as ss01 + immediate concurrent Download .woff2 (COV-R2)
       const dlJson1Promise = page.waitForEvent("download", { timeout: 20_000 });
-      await page.locator("#lang-json-checkbox").check();
+      await page.locator('[data-lang-cart="json"]').click();
       await page.locator("#download-woff2-btn").click();
       const dlJson1 = await dlJson1Promise;
       const dlJson1Path = await dlJson1.path();
@@ -445,6 +463,12 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         ["calt", "ss01"],
         "Concurrent WOFF2 download while JSON compile is in-flight must include ss01",
       );
+
+      // Verify tooltips explain calt and ss01
+      const jsonTagTitle =
+        (await page.locator('[data-lang-option="json"] .lang-pill-tag').getAttribute("title")) ??
+        "";
+      assert.match(jsonTagTitle, /ss01/i);
 
       // Verify COV-R2: editing family name (debounced) + opening split download menu & clicking .ttf downloads fresh nameID 1
       await page.locator("#family-name-input").fill("Acme Brand Mono");
@@ -505,8 +529,8 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         { timeout: 10_000 },
       );
 
-      // Switch back to TypeScript tab and test Tokyo Night preset + immediate concurrent Download .woff2
-      await page.locator('[data-lang-tab="typescript"]').click();
+      // Switch preview back to TypeScript and test Tokyo Night preset + immediate concurrent Download .woff2
+      await page.locator('[data-lang-select="typescript"]').click();
       const raceDownloadPromise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator('[data-preset="tokyo-night"]').click();
       await page.locator("#download-woff2-btn").click();
