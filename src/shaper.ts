@@ -22,8 +22,10 @@ export type { ColorBucket, ColoredBucket };
 
 export const PALETTE_INDEX_BUCKET: readonly ColoredBucket[] = COLORED_BUCKETS;
 
-export const DEFAULT_FONT_PATH = fileURLToPath(new URL("../dist/ts-font.ttf", import.meta.url));
-export const DEFAULT_WOFF2_PATH = fileURLToPath(new URL("../dist/ts-font.woff2", import.meta.url));
+export const DEFAULT_FONT_PATH = fileURLToPath(new URL("../dist/chromatype.ttf", import.meta.url));
+export const DEFAULT_WOFF2_PATH = fileURLToPath(
+  new URL("../dist/chromatype.woff2", import.meta.url),
+);
 
 const SUFFIX_TO_BUCKET: ReadonlyMap<string, ColoredBucket> = new Map([
   [".cmt", "cmt"],

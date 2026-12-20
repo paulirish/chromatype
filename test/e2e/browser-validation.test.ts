@@ -377,7 +377,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         );
       }
 
-      // Upload a real .woff2 font (dist/ts-font.woff2)
+      // Upload a real .woff2 font (dist/chromatype.woff2)
       await page.locator("#font-file-input").setInputFiles(DEFAULT_WOFF2_PATH);
       await page.waitForFunction(
         () =>

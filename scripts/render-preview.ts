@@ -11,10 +11,10 @@ const CHROME_PATH = "/usr/bin/google-chrome";
 const CHROME_TIMEOUT_MS = 30_000;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEMO_HTML_PATH = resolve(REPO_ROOT, "preview", "demo.html");
-const DEFAULT_OUTPUT_PATH = join(tmpdir(), "ts-font-preview.png");
+const DEFAULT_OUTPUT_PATH = join(tmpdir(), "chromatype-preview.png");
 
 async function ensureFontBuilt(): Promise<void> {
-  const woff2Path = resolve(REPO_ROOT, "dist", "ts-font.woff2");
+  const woff2Path = resolve(REPO_ROOT, "dist", "chromatype.woff2");
   try {
     const info = await stat(woff2Path);
     if (!info.isFile() || info.size === 0) {
@@ -23,7 +23,7 @@ async function ensureFontBuilt(): Promise<void> {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Missing dist/ts-font.woff2 (${detail}). Run "pnpm run build:font" before rendering preview.`,
+      `Missing dist/chromatype.woff2 (${detail}). Run "pnpm run build:font" before rendering preview.`,
     );
   }
 }
@@ -46,7 +46,7 @@ export async function renderPreview(outputPath: string): Promise<number> {
   await mkdir(dirname(outputPath), { recursive: true });
   await rm(outputPath, { force: true });
 
-  const userDataDir = await mkdtemp(join(tmpdir(), "ts-font-chrome-"));
+  const userDataDir = await mkdtemp(join(tmpdir(), "chromatype-chrome-"));
   // Load via file:// so headless Chrome doesn't stall on managed PAC/proxy resolution
   // for loopback HTTP; preview/demo.html uses relative @font-face URLs and zero JS fetch().
   const pageUrl = pathToFileURL(DEMO_HTML_PATH).href;

@@ -249,7 +249,7 @@ export async function launchHeadlessChrome(): Promise<{
   context: BrowserContext;
   close: () => Promise<void>;
 }> {
-  const userDataDir = await mkdtemp(join(tmpdir(), "ts-font-pw-"));
+  const userDataDir = await mkdtemp(join(tmpdir(), "chromatype-pw-"));
   const context = await chromium.launchPersistentContext(userDataDir, {
     executablePath: CHROME_EXECUTABLE,
     headless: true,

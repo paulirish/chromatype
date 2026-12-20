@@ -8,20 +8,20 @@ import { COLORED_BUCKETS, patchFont } from "./index.ts";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_INPUT = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
-const DEFAULT_OUTPUT = resolve(REPO_ROOT, "dist", "ts-font.ttf");
+const DEFAULT_OUTPUT = resolve(REPO_ROOT, "dist", "chromatype.ttf");
 
 function formatUsage(): string {
   return [
-    "Usage: ts-font [options]",
+    "Usage: chromatype [options]",
     "",
     "Compile a monospace .ttf or .woff2 font into a COLR/CPAL + GSUB syntax-highlighting font.",
     "",
     "Options:",
     `  --input <path>        Input .ttf or .woff2 font (default: ${DEFAULT_INPUT})`,
     `  --output <path>       Output .ttf (also writes sibling .woff2) or .woff2 path (default: ${DEFAULT_OUTPUT})`,
-    '  --name <family>       Output font family name (default: "<OriginalFamily> TS")',
+    '  --name <family>       Output font family name (default: "<OriginalFamily> Chroma")',
     '  --lang <list>         Comma-separated language IDs (default: "typescript"; e.g. "typescript,json")',
-    '  --theme <id>          Palette preset: default | github-high-contrast | owl (default: "default")',
+    '  --theme <id>          Palette preset: default | owl | tokyo-night | catppuccin | solarized | github-high-contrast (default: "default")',
     "  --emit-glyph-names    Emit post v2.0 debug glyph names instead of compact post v3.0",
     "  --allow-proportional  Allow non-monospace fonts without failing",
     "  -h, --help            Show this help text",

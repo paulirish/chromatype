@@ -1,7 +1,8 @@
 {
-  "name": "ts-font",
+  "name": "chromatype",
   "version": "0.1.0",
   "type": "module",
+  "packageManager": "pnpm@12.6.0",
   "description": "OpenType COLR/CPAL + GSUB font compiler that bakes syntax highlighting directly into any monospace TrueType/WOFF2 font.",
   "engines": {
     "node": ">=24"
@@ -13,7 +14,7 @@
     }
   },
   "bin": {
-    "ts-font": "./dist/cli.js"
+    "chromatype": "./dist/cli.js"
   },
   "files": [
     "dist/*.js",

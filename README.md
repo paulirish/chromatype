@@ -10,7 +10,7 @@ Compiles in ~25–45 ms right in Node or a browser Web Worker into a compact `~8
 
 ### CLI
 
-Build the default font (`dist/ts-font.ttf` and `dist/ts-font.woff2`):
+Build the default font (`dist/chromatype.ttf` and `dist/chromatype.woff2`):
 
 ```sh
 pnpm run build:font
@@ -31,7 +31,7 @@ node src/cli.ts \
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
-import { patchFont } from "ts-font";
+import { patchFont } from "chromatype";
 
 const input = await readFile("JetBrainsMono-Regular.ttf");
 const { ttf, woff2, stats } = await patchFont(input, {
@@ -113,7 +113,7 @@ Requires Node.js 24+, `pnpm`, and Google Chrome (for E2E/corpus pixel probes).
 
 ```sh
 pnpm run build            # Bundle dist/index.js + .d.ts, dist/cli.js, and static site/ via tsdown
-pnpm run build:font       # Build default dist/ts-font.ttf + dist/ts-font.woff2
+pnpm run build:font       # Build default dist/chromatype.ttf + dist/chromatype.woff2
 pnpm run preflight        # tsc --noEmit + Tier 2 oxlint/tsrs + oxfmt --check + node:test + Chrome E2E
 pnpm run benchmark        # HarfBuzz vs TypeScript ts.createScanner accuracy scorecard (99.7% token acc)
 pnpm run validate:corpus  # 5-tier autonomous validation across 17 static/variable/WOFF2 fonts + contact sheet
