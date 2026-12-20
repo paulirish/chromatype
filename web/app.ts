@@ -119,12 +119,16 @@ interface AppState {
   latestBuildId: number;
   activeFontFace?: FontFace;
   activeFontVersion: number;
+  lastCompiledBuildId: number;
   lastTtf?: Uint8Array;
   lastWoff2?: Uint8Array;
+  lastWoff2BuildId?: number;
   lastStats?: PatchFontStats;
   lastSourceBytes: number;
   lastFileName: string;
 }
+
+const DEFAULT_FALLBACK_FAMILY = "TS Font";
 
 const defaultPreset = getThemePreset("default");
 const state: AppState = {
@@ -141,20 +145,27 @@ const state: AppState = {
   fontSizePx: 13,
   editorDirty: false,
   latestBuildId: 0,
+  lastCompiledBuildId: 0,
   activeFontVersion: 0,
   lastSourceBytes: 0,
   lastFileName: "JetBrainsMono-Regular.ttf",
 };
 
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-let workerBusy = false;
+let inFlightCompileId: number | undefined;
 let pendingCompile = false;
 let compileDebounceTimer: ReturnType<typeof setTimeout> | undefined;
-let pendingWoff2ExportId: number | undefined;
+let nextWorkerReqId = 0;
+let pendingWoff2Export: { reqId: number; buildId: number; fileName: string } | undefined;
+let pendingWoff2AfterCompile = false;
 let dragDepth = 0;
 
 function formatKb(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function resolvedFamilyName(): string {
+  return state.familyName.trim() || DEFAULT_FALLBACK_FAMILY;
 }
 
 function slugifyFamily(name: string): string {
@@ -168,7 +179,7 @@ function slugifyFamily(name: string): string {
 
 function buildPatchOptions(): PatchFontOptions {
   return {
-    familyName: state.familyName.trim() || "TS Font",
+    familyName: resolvedFamilyName(),
     languages: [...state.languages],
     theme: state.presetId,
     darkColors: { ...state.darkPalette },
@@ -186,24 +197,36 @@ function currentFeatureCss(): string {
   return `"calt" 0, "${tag}" 1`;
 }
 
+function escapeCssString(value: string): string {
+  return value
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"')
+    .replaceAll("\r", "\\d ")
+    .replaceAll("\n", "\\a ");
+}
+
 function renderEmbedCss(): void {
-  const family = state.familyName.trim() || "JetBrains Mono TS";
+  const family = resolvedFamilyName();
+  const cssFamily = escapeCssString(family);
   const slug = slugifyFamily(family);
-  const featureCss = currentFeatureCss();
-  const extraRules =
-    state.languages.length > 1
-      ? `\n/* Optional secondary language (JSON via ss01) */\ncode.lang-json {\n  font-feature-settings: "calt" 0, "ss01" 1;\n}`
-      : "";
+  const extraRules = state.languages
+    .slice(1)
+    .map((langId, idx) => {
+      const tag = `ss${String(idx + 1).padStart(2, "0")}`;
+      const lang = getLanguage(langId);
+      return `\n/* Secondary language (${lang.shortName} via ${tag}) */\ncode.lang-${langId} {\n  font-feature-settings: "calt" 0, "${tag}" 1;\n}`;
+    })
+    .join("");
 
   el.cssEmbedCode.textContent = `@font-face {
-  font-family: "${family}";
+  font-family: "${cssFamily}";
   src: url("./${slug}.woff2") format("woff2");
   font-display: swap;
 }
 
 pre, code, textarea {
-  font-family: "${family}", monospace;
-  font-feature-settings: ${featureCss};
+  font-family: "${cssFamily}", monospace;
+  font-feature-settings: "calt" 1;
   font-palette: light;
 }
 
@@ -408,33 +431,71 @@ function updatePresetButtons(): void {
   }
 }
 
+function isCompileActive(): boolean {
+  return inFlightCompileId !== undefined || pendingCompile || compileDebounceTimer !== undefined;
+}
+
 function setCompileStatus(kind: "idle" | "busy" | "ready" | "error", text: string): void {
   el.compileDot.dataset.state = kind;
   el.compileStatus.textContent = text;
 }
 
+function renderActiveFontMetadata(): void {
+  if (!state.lastStats) {
+    el.fontFormatPill.textContent = "Bundled Demo";
+    el.dropzoneHeadline.textContent = "Drop any .ttf or .woff2 font here";
+    el.dropzoneHeadline.title = "";
+    el.dropzoneSubline.textContent = "Choose a monospace .ttf or .woff2 font to get started.";
+    el.chooseFontBtn.textContent = "Choose font file";
+    el.resetDemoBtn.hidden = true;
+    return;
+  }
+  const isCustom = state.isCustomFont;
+  el.fontFormatPill.textContent = isCustom
+    ? `${state.lastStats.inputFormat.toUpperCase()} · Custom`
+    : "Bundled Demo";
+  el.dropzoneHeadline.textContent = isCustom
+    ? state.lastFileName
+    : "Drop any .ttf or .woff2 font here";
+  el.dropzoneHeadline.title = state.lastFileName;
+  el.dropzoneSubline.textContent = `Active: ${state.lastStats.originalFamily} · ${state.lastStats.numGlyphsAfter.toLocaleString("en-US")} glyphs · Monospace ✓`;
+  el.chooseFontBtn.textContent = isCustom ? "Replace font file" : "Choose font file";
+  el.resetDemoBtn.hidden = !isCustom;
+}
+
 function showDropzoneError(message: string): void {
+  renderActiveFontMetadata();
   el.dropzone.dataset.state = "error";
   el.dropzoneErrorText.textContent = message;
   el.dropzoneError.hidden = false;
   setCompileStatus("error", "Font rejected");
 }
 
-function clearDropzoneError(): void {
+function clearDropzoneError(restoreStatus = true): void {
   el.dropzoneError.hidden = true;
   el.dropzoneErrorText.textContent = "";
   el.dropzone.dataset.state = state.isCustomFont ? "custom-font-active" : "demo-active";
+  renderActiveFontMetadata();
+  if (restoreStatus && !isCompileActive()) {
+    if (state.lastStats) {
+      setCompileStatus("ready", `Built in ${Math.round(state.lastStats.elapsedMs)} ms`);
+    } else {
+      setCompileStatus("idle", "No font loaded");
+    }
+  }
 }
 
 function sendCompileNow(): void {
-  if (workerBusy) {
+  if (inFlightCompileId !== undefined) {
     pendingCompile = true;
     return;
   }
-  workerBusy = true;
   pendingCompile = false;
-  state.latestBuildId += 1;
+  nextWorkerReqId += 1;
+  state.latestBuildId = nextWorkerReqId;
+  inFlightCompileId = state.latestBuildId;
   state.lastWoff2 = undefined;
+  state.lastWoff2BuildId = undefined;
   setCompileStatus("busy", "Compiling…");
   const req: WorkerRequest = {
     type: "compile",
@@ -459,14 +520,18 @@ function scheduleCompile(delayMs = 0): void {
 }
 
 function loadFontBuffer(fileName: string, buffer: ArrayBuffer, isCustom: boolean): void {
-  clearDropzoneError();
-  workerBusy = true;
+  clearDropzoneError(false);
   pendingCompile = false;
-  state.latestBuildId += 1;
+  nextWorkerReqId += 1;
+  state.latestBuildId = nextWorkerReqId;
+  inFlightCompileId = state.latestBuildId;
   state.lastWoff2 = undefined;
+  state.lastWoff2BuildId = undefined;
   setCompileStatus("busy", `Patching ${fileName}…`);
-  el.dropzoneHeadline.textContent = fileName;
-  el.dropzoneSubline.textContent = "Compiling OpenType COLR/CPAL + GSUB tables…";
+  if (!state.lastStats) {
+    el.dropzoneHeadline.textContent = fileName;
+    el.dropzoneSubline.textContent = "Compiling OpenType COLR/CPAL + GSUB tables…";
+  }
 
   const options = buildPatchOptions();
   if (isCustom && !state.familyNameManual) {
@@ -483,6 +548,29 @@ function loadFontBuffer(fileName: string, buffer: ArrayBuffer, isCustom: boolean
   worker.postMessage(req, [buffer]);
 }
 
+function startWoff2Export(): void {
+  if (!state.lastTtf || pendingWoff2Export !== undefined) {
+    return;
+  }
+  const buildId = state.lastCompiledBuildId;
+  const fileName = `${slugifyFamily(resolvedFamilyName())}.woff2`;
+  if (state.lastWoff2 && state.lastWoff2BuildId === buildId) {
+    triggerBlobDownload(state.lastWoff2, fileName, "font/woff2");
+    return;
+  }
+  nextWorkerReqId += 1;
+  pendingWoff2Export = { reqId: nextWorkerReqId, buildId, fileName };
+  el.downloadWoff2Btn.disabled = true;
+  el.downloadWoff2Btn.textContent = "Compressing .woff2…";
+  const copy = state.lastTtf.slice().buffer;
+  const req: WorkerRequest = {
+    type: "export-woff2",
+    id: pendingWoff2Export.reqId,
+    ttf: copy,
+  };
+  worker.postMessage(req, [copy]);
+}
+
 async function applyCompiledResult(
   msg: Extract<WorkerResponse, { type: "compiled" }>,
 ): Promise<void> {
@@ -492,6 +580,11 @@ async function applyCompiledResult(
 
   const ttfBytes = new Uint8Array(msg.ttf);
   state.lastTtf = ttfBytes;
+  state.lastCompiledBuildId = msg.id;
+  if (state.lastWoff2BuildId !== msg.id) {
+    state.lastWoff2 = undefined;
+    state.lastWoff2BuildId = undefined;
+  }
   state.lastStats = msg.stats;
   state.lastSourceBytes = msg.sourceBytes;
   state.lastFileName = msg.fileName;
@@ -516,16 +609,11 @@ async function applyCompiledResult(
   const isCustom = msg.fileName !== "JetBrainsMono-Regular.ttf";
   state.isCustomFont = isCustom;
   el.dropzone.dataset.state = isCustom ? "custom-font-active" : "demo-active";
-  el.fontFormatPill.textContent = isCustom
-    ? `${msg.stats.inputFormat.toUpperCase()} · Custom`
-    : "Bundled Demo";
-  el.dropzoneHeadline.textContent = isCustom ? msg.fileName : "Drop any .ttf or .woff2 font here";
-  el.dropzoneHeadline.title = msg.fileName;
-  el.dropzoneSubline.textContent = `Active: ${msg.stats.originalFamily} · ${msg.stats.numGlyphsAfter.toLocaleString("en-US")} glyphs · Monospace ✓`;
-  el.chooseFontBtn.textContent = isCustom ? "Replace font file" : "Choose font file";
-  el.resetDemoBtn.hidden = !isCustom;
+  renderActiveFontMetadata();
 
-  el.downloadWoff2Btn.disabled = false;
+  if (pendingWoff2Export === undefined && !pendingWoff2AfterCompile) {
+    el.downloadWoff2Btn.disabled = false;
+  }
   el.downloadTtfBtn.disabled = false;
   setCompileStatus("ready", `Built in ${Math.round(msg.stats.elapsedMs)} ms`);
 
@@ -551,33 +639,54 @@ function triggerBlobDownload(bytes: Uint8Array, filename: string, mime: string):
 worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
   const msg = event.data;
   if (msg.type === "compiled") {
-    workerBusy = false;
+    if (msg.id === inFlightCompileId) {
+      inFlightCompileId = undefined;
+    }
     void applyCompiledResult(msg).then(() => {
       if (pendingCompile) {
         sendCompileNow();
+      } else if (pendingWoff2AfterCompile && !isCompileActive()) {
+        pendingWoff2AfterCompile = false;
+        startWoff2Export();
       }
     });
     return;
   }
 
   if (msg.type === "woff2-ready") {
-    if (msg.id === pendingWoff2ExportId) {
-      pendingWoff2ExportId = undefined;
+    if (pendingWoff2Export && msg.id === pendingWoff2Export.reqId) {
+      const { buildId, fileName } = pendingWoff2Export;
+      pendingWoff2Export = undefined;
       const woff2Bytes = new Uint8Array(msg.woff2);
-      state.lastWoff2 = woff2Bytes;
-      el.downloadWoff2Btn.disabled = false;
-      el.downloadWoff2Btn.textContent = "Download .woff2";
-      el.exportTelemetry.textContent = `WOFF2 ready: ${formatKb(woff2Bytes.byteLength)} (compressed in ${Math.round(msg.compressMs)} ms)`;
-      triggerBlobDownload(woff2Bytes, `${slugifyFamily(state.familyName)}.woff2`, "font/woff2");
+      const isCurrent = buildId === state.lastCompiledBuildId && !isCompileActive();
+      if (isCurrent) {
+        state.lastWoff2 = woff2Bytes;
+        state.lastWoff2BuildId = buildId;
+        el.exportTelemetry.textContent = `WOFF2 ready: ${formatKb(woff2Bytes.byteLength)} (compressed in ${Math.round(msg.compressMs)} ms)`;
+      }
+      if (!pendingWoff2AfterCompile) {
+        el.downloadWoff2Btn.disabled = !state.lastTtf;
+        el.downloadWoff2Btn.textContent = "Download .woff2";
+      }
+      triggerBlobDownload(woff2Bytes, fileName, "font/woff2");
     }
     return;
   }
 
   if (msg.type === "error") {
-    workerBusy = false;
-    if (msg.id === pendingWoff2ExportId) {
-      pendingWoff2ExportId = undefined;
-      el.downloadWoff2Btn.disabled = false;
+    if (pendingWoff2Export && msg.id === pendingWoff2Export.reqId) {
+      pendingWoff2Export = undefined;
+      el.downloadWoff2Btn.disabled = !state.lastTtf;
+      el.downloadWoff2Btn.textContent = "Download .woff2";
+      el.exportTelemetry.textContent = `WOFF2 export failed: ${msg.message}`;
+      return;
+    }
+    if (msg.id === inFlightCompileId) {
+      inFlightCompileId = undefined;
+    }
+    if (pendingWoff2AfterCompile) {
+      pendingWoff2AfterCompile = false;
+      el.downloadWoff2Btn.disabled = !state.lastTtf;
       el.downloadWoff2Btn.textContent = "Download .woff2";
     }
     showDropzoneError(msg.message);
@@ -863,32 +972,22 @@ function wireControls(): void {
     if (!state.lastTtf) {
       return;
     }
-    triggerBlobDownload(state.lastTtf, `${slugifyFamily(state.familyName)}.ttf`, "font/ttf");
+    triggerBlobDownload(state.lastTtf, `${slugifyFamily(resolvedFamilyName())}.ttf`, "font/ttf");
   });
 
   el.downloadWoff2Btn.addEventListener("click", () => {
-    if (!state.lastTtf) {
+    if (isCompileActive()) {
+      pendingWoff2AfterCompile = true;
+      el.downloadWoff2Btn.disabled = true;
+      el.downloadWoff2Btn.textContent = "Compressing .woff2…";
+      if (compileDebounceTimer !== undefined) {
+        clearTimeout(compileDebounceTimer);
+        compileDebounceTimer = undefined;
+        sendCompileNow();
+      }
       return;
     }
-    if (state.lastWoff2) {
-      triggerBlobDownload(
-        state.lastWoff2,
-        `${slugifyFamily(state.familyName)}.woff2`,
-        "font/woff2",
-      );
-      return;
-    }
-    state.latestBuildId += 1;
-    pendingWoff2ExportId = state.latestBuildId;
-    el.downloadWoff2Btn.disabled = true;
-    el.downloadWoff2Btn.textContent = "Compressing .woff2…";
-    const copy = state.lastTtf.slice().buffer;
-    const req: WorkerRequest = {
-      type: "export-woff2",
-      id: pendingWoff2ExportId,
-      ttf: copy,
-    };
-    worker.postMessage(req, [copy]);
+    startWoff2Export();
   });
 }
 

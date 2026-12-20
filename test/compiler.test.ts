@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { patchFont } from "../src/index.ts";
 import {
+  appendEmptyGlyphsTtf,
   BinaryWriter,
+  extractFontName,
   extractTables,
   rebuildGvarTable,
+  rebuildHvarTable,
+  rebuildNameTable,
   verifyGvarSync,
   verifySfntChecksums,
 } from "../src/sfnt.ts";
@@ -220,5 +227,279 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
 
     const allowed = await patchFont(propBytes, { allowProportional: true, includeWoff2: false });
     assert.ok(allowed.ttf.byteLength > 10_000);
+  });
+
+  it("preserves OpenType name table Format 1 and langTagRecords", () => {
+    const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const { tables } = extractTables(raw);
+    const origName = tables.get("name");
+    assert.ok(origName);
+
+    // Construct a valid Format 1 name table with a langTagRecord ('en-US') and a languageId=0x8000 record
+    const encUtf16 = (s: string): Uint8Array => {
+      const b = new Uint8Array(s.length * 2);
+      const dv = new DataView(b.buffer);
+      for (let i = 0; i < s.length; i += 1) {
+        dv.setUint16(i * 2, s.charCodeAt(i), false);
+      }
+      return b;
+    };
+    const famStr = encUtf16("FormatOne Mono");
+    const subStr = encUtf16("Regular");
+    const tagStr = encUtf16("en-US");
+    const recCount = 2;
+    const storageOff = 6 + recCount * 12 + 2 + 4;
+    const w = new BinaryWriter(
+      storageOff + famStr.byteLength + subStr.byteLength + tagStr.byteLength,
+    );
+    w.writeUint16(1); // format 1
+    w.writeUint16(recCount);
+    w.writeUint16(storageOff);
+    // Record 0: nameID 1 with languageId 0x8000 (langTag[0])
+    w.writeUint16(3);
+    w.writeUint16(1);
+    w.writeUint16(0x8000);
+    w.writeUint16(1);
+    w.writeUint16(famStr.byteLength);
+    w.writeUint16(0);
+    // Record 1: nameID 2 with standard en-US
+    w.writeUint16(3);
+    w.writeUint16(1);
+    w.writeUint16(0x0409);
+    w.writeUint16(2);
+    w.writeUint16(subStr.byteLength);
+    w.writeUint16(famStr.byteLength);
+    // langTagCount = 1
+    w.writeUint16(1);
+    w.writeUint16(tagStr.byteLength);
+    w.writeUint16(famStr.byteLength + subStr.byteLength);
+    w.writeBytes(famStr);
+    w.writeBytes(subStr);
+    w.writeBytes(tagStr);
+
+    const rebuilt = rebuildNameTable({
+      nameTable: w.toUint8Array(),
+      familyName: "FormatOne Mono TS",
+      extraLabels: ["Dark", "Light"],
+    });
+    const outView = new DataView(
+      rebuilt.table.buffer,
+      rebuilt.table.byteOffset,
+      rebuilt.table.byteLength,
+    );
+    assert.equal(outView.getUint16(0, false), 1, "Format 1 must be preserved");
+    const outCount = outView.getUint16(2, false);
+    const outStorage = outView.getUint16(4, false);
+    const langTagCount = outView.getUint16(6 + outCount * 12, false);
+    assert.equal(langTagCount, 1, "langTagCount must be preserved");
+    const tagLen = outView.getUint16(6 + outCount * 12 + 2, false);
+    const tagOff = outView.getUint16(6 + outCount * 12 + 4, false);
+    assert.deepEqual(
+      rebuilt.table.subarray(outStorage + tagOff, outStorage + tagOff + tagLen),
+      tagStr,
+    );
+    assert.equal(extractFontName(rebuilt.table, 1), "FormatOne Mono TS");
+  });
+
+  it("extends HVAR DeltaSetIndexMap so added COLR glyphs inherit source glyph delta sets", () => {
+    // Minimal valid HVAR v1.0: 20-byte header + minimal IVS (20 bytes) + 3-glyph advMap
+    const w = new BinaryWriter(64);
+    w.writeUint16(1); // major
+    w.writeUint16(0); // minor
+    w.writeUint32(20); // ivsOffset
+    w.writeUint32(44); // advMapOffset
+    w.writeUint32(0); // lsbMapOffset
+    w.writeUint32(0); // rsbMapOffset
+    // IVS at offset 20 (24 bytes): format=1, regListOff=12, dataCount=1, ivdOff=16
+    w.writeUint16(1);
+    w.writeUint32(12);
+    w.writeUint16(1);
+    w.writeUint32(16);
+    // regList at 32 (4 bytes): axisCount=1, regionCount=0
+    w.writeUint16(1);
+    w.writeUint16(0);
+    // ivd[0] at 36 (8 bytes): itemCount=3, wordDeltaCount=0, regionIndexCount=0 + 2 pad
+    w.writeUint16(3);
+    w.writeUint16(0);
+    w.writeUint16(0);
+    w.writeUint16(0);
+    // advMap at 44: format=0, entryFormat=0x01 (entrySize=1, innerBits=2), mapCount=3
+    // gid 0 -> (0,0)=0, gid 1 -> (0,2)=2, gid 2 -> (0,1)=1
+    w.writeUint8(0);
+    w.writeUint8(0x01);
+    w.writeUint16(3);
+    w.writeUint8(0);
+    w.writeUint8(2);
+    w.writeUint8(1);
+
+    const rebuilt = rebuildHvarTable(w.toUint8Array(), 3, [
+      { name: "g1.kw", advanceWidth: 600, lsb: 0, sourceGid: 1 },
+      { name: "g0.cmt", advanceWidth: 600, lsb: 0, sourceGid: 0 },
+    ]);
+    const dv = new DataView(rebuilt.buffer, rebuilt.byteOffset, rebuilt.byteLength);
+    const advOff = dv.getUint32(8, false);
+    assert.ok(advOff >= 20 && advOff < rebuilt.byteLength);
+    const mapCount = dv.getUint16(advOff + 2, false);
+    assert.equal(mapCount, 5);
+    assert.equal(rebuilt[advOff + 4 + 3], 2, "gid 3 (sourceGid 1) must inherit delta set 2");
+    assert.equal(rebuilt[advOff + 4 + 4], 0, "gid 4 (sourceGid 0) must inherit delta set 0");
+  });
+
+  it("skips varDataSize=0 gvar tuples and strictly bounds phantom delta decoding to tupleEnd", () => {
+    const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const { tables } = extractTables(raw);
+    const maxp = tables.get("maxp");
+    assert.ok(maxp);
+    const origGlyphCount = new DataView(maxp.buffer, maxp.byteOffset, maxp.byteLength).getUint16(
+      4,
+      false,
+    );
+
+    // Find a simple glyph with >0 outline points (e.g. 'A' via cmap or first non-empty gid)
+    const loca = tables.get("loca");
+    const head = tables.get("head");
+    const glyf = tables.get("glyf");
+    assert.ok(loca && head && glyf);
+    const indexToLocFormat = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(
+      50,
+      false,
+    );
+    const locaView = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
+    const glyfView = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
+    let srcGid = -1;
+    let outlinePts = 0;
+    for (let gid = 1; gid < Math.min(origGlyphCount, 200); gid += 1) {
+      const start =
+        indexToLocFormat === 0
+          ? locaView.getUint16(gid * 2, false) * 2
+          : locaView.getUint32(gid * 4, false);
+      const end =
+        indexToLocFormat === 0
+          ? locaView.getUint16((gid + 1) * 2, false) * 2
+          : locaView.getUint32((gid + 1) * 4, false);
+      if (end - start >= 12) {
+        const numContours = glyfView.getInt16(start, false);
+        if (numContours > 0) {
+          srcGid = gid;
+          outlinePts = glyfView.getUint16(start + 10 + (numContours - 1) * 2, false) + 1;
+          break;
+        }
+      }
+    }
+    assert.ok(srcGid > 0 && outlinePts > 0, "Expected a non-empty simple glyph in JetBrains Mono");
+
+    // Build a valid GlyphVariationData entry for srcGid with 2 tuples:
+    //   Tuple 0: shared tuple index 0, varDataSize = 0 (legal empty tuple before tuple 1!)
+    //   Tuple 1: shared tuple index 1, private point = phantom point 1 (outlinePts + 1), dx = +120, dy = 0
+    const phantomPt = outlinePts + 1;
+    const tuple1Body = new BinaryWriter(16);
+    tuple1Body.writeUint8(1); // 1 private point
+    if (phantomPt <= 255) {
+      tuple1Body.writeUint8(0x00); // 1-byte run of 1 point
+      tuple1Body.writeUint8(phantomPt);
+    } else {
+      tuple1Body.writeUint8(0x80); // 2-byte run of 1 point
+      tuple1Body.writeUint16(phantomPt);
+    }
+    tuple1Body.writeUint8(0x00); // 1-byte delta run of 1: dx = +120
+    tuple1Body.writeInt8(120);
+    tuple1Body.writeUint8(0x80); // zero delta run of 1: dy = 0
+    const t1Bytes = tuple1Body.toUint8Array();
+
+    const gvd = new BinaryWriter(32);
+    gvd.writeUint16(2); // tupleCount = 2, no shared points
+    gvd.writeUint16(12); // dataOffset = 4 + 2 * 4
+    gvd.writeUint16(0); // tuple 0: varDataSize = 0
+    gvd.writeUint16(0); // shared tuple index 0
+    gvd.writeUint16(t1Bytes.byteLength); // tuple 1: varDataSize
+    gvd.writeUint16(0x2000 | 1); // PRIVATE_POINT_NUMBERS | shared tuple index 1
+    gvd.writeBytes(t1Bytes);
+    if (gvd.length % 2 !== 0) {
+      gvd.writeUint8(0);
+    }
+    const gvdBytes = gvd.toUint8Array();
+
+    // Synthesize a valid 1-axis gvar table (long offsets) with 2 shared tuples
+    const axisCount = 1;
+    const sharedTupleCount = 2;
+    const offsetsEnd = 20 + (origGlyphCount + 1) * 4;
+    const sharedTuplesOffset = offsetsEnd;
+    const dataOffset = sharedTuplesOffset + sharedTupleCount * axisCount * 2;
+    const gvarW = new BinaryWriter(dataOffset + gvdBytes.byteLength);
+    gvarW.writeUint16(1); // major
+    gvarW.writeUint16(0); // minor
+    gvarW.writeUint16(axisCount);
+    gvarW.writeUint16(sharedTupleCount);
+    gvarW.writeUint32(sharedTuplesOffset);
+    gvarW.writeUint16(origGlyphCount);
+    gvarW.writeUint16(1); // long offsets
+    gvarW.writeUint32(dataOffset);
+    for (let g = 0; g <= origGlyphCount; g += 1) {
+      gvarW.writeUint32(g <= srcGid ? 0 : gvdBytes.byteLength);
+    }
+    gvarW.writeInt16(-16384); // shared tuple 0: -1.0
+    gvarW.writeInt16(16384); // shared tuple 1: +1.0
+    gvarW.writeBytes(gvdBytes);
+
+    const modTables = new Map(tables);
+    modTables.delete("HVAR");
+    modTables.set("gvar", gvarW.toUint8Array());
+
+    const appended = appendEmptyGlyphsTtf({
+      tables: modTables,
+      addedMetrics: [{ name: `g${srcGid}.kw`, advanceWidth: 600, lsb: 0, sourceGid: srcGid }],
+      postFormat: "v3",
+    });
+    const outGvar = appended.replacedTables.get("gvar");
+    assert.ok(outGvar, "Expected rebuilt gvar table");
+    const ov = new DataView(outGvar.buffer, outGvar.byteOffset, outGvar.byteLength);
+    const outCount = ov.getUint16(12, false);
+    assert.equal(outCount, origGlyphCount + 1);
+    const outLong = (ov.getUint16(14, false) & 1) !== 0;
+    const outDataOff = ov.getUint32(16, false);
+    const addedOffStart = outLong
+      ? ov.getUint32(20 + origGlyphCount * 4, false)
+      : ov.getUint16(20 + origGlyphCount * 2, false) * 2;
+    const addedOffEnd = outLong
+      ? ov.getUint32(20 + (origGlyphCount + 1) * 4, false)
+      : ov.getUint16(20 + (origGlyphCount + 1) * 2, false) * 2;
+    const addedEntry = outGvar.subarray(outDataOff + addedOffStart, outDataOff + addedOffEnd);
+    assert.ok(addedEntry.byteLength >= 8, "Added glyph should keep tuple 1 phantom delta");
+    const av = new DataView(addedEntry.buffer, addedEntry.byteOffset, addedEntry.byteLength);
+    // Must have ONLY 1 tuple (tuple 1, shared index 1) — tuple 0 (varDataSize=0) must NOT be fabricated!
+    assert.equal(
+      av.getUint16(0, false) & 0x0fff,
+      1,
+      "Empty tuple 0 must be skipped, keeping only tuple 1",
+    );
+    assert.equal(av.getUint16(6, false) & 0x0fff, 1, "Kept tuple must be shared tuple index 1");
+  });
+
+  it("invokes CLI cleanly through a symlink and defaults --name to '<OriginalFamily> TS'", async () => {
+    const cliDist = resolve(REPO_ROOT, "dist", "cli.js");
+    if (!existsSync(cliDist)) {
+      return;
+    }
+    const tmp = mkdtempSync(join(tmpdir(), "ts-font-cli-test-"));
+    try {
+      const linkPath = join(tmp, "ts-font");
+      symlinkSync(cliDist, linkPath);
+      const helpOut = execFileSync(process.execPath, [linkPath, "--help"], { encoding: "utf8" });
+      assert.match(helpOut, /Usage: ts-font/);
+
+      if (existsSync(DEJAVU_PATH)) {
+        const outWoff2 = join(tmp, "dejavu.woff2");
+        const cliOut = execFileSync(
+          process.execPath,
+          [linkPath, "--input", DEJAVU_PATH, "--output", outWoff2],
+          { encoding: "utf8" },
+        );
+        assert.match(cliOut, /Family: DejaVu Sans Mono TS/);
+        assert.match(cliOut, /bytes WOFF2\)/);
+        assert.equal(readFileSync(outWoff2).subarray(0, 4).toString("ascii"), "wOF2");
+      }
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
   });
 });

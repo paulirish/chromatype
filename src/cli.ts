@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,7 +9,6 @@ import { COLORED_BUCKETS, patchFont } from "./index.ts";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_INPUT = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
 const DEFAULT_OUTPUT = resolve(REPO_ROOT, "dist", "ts-font.ttf");
-const DEFAULT_NAME = "JetBrains Mono TS";
 
 function formatUsage(): string {
   return [
@@ -18,8 +18,8 @@ function formatUsage(): string {
     "",
     "Options:",
     `  --input <path>        Input .ttf or .woff2 font (default: ${DEFAULT_INPUT})`,
-    `  --output <path>       Output .ttf path; sibling .woff2 is also written (default: ${DEFAULT_OUTPUT})`,
-    `  --name <family>       Output font family name (default: "${DEFAULT_NAME}")`,
+    `  --output <path>       Output .ttf (also writes sibling .woff2) or .woff2 path (default: ${DEFAULT_OUTPUT})`,
+    '  --name <family>       Output font family name (default: "<OriginalFamily> TS")',
     '  --lang <list>         Comma-separated language IDs (default: "typescript"; e.g. "typescript,json")',
     '  --theme <id>          Palette preset: default | github-high-contrast | owl (default: "default")',
     "  --emit-glyph-names    Emit post v2.0 debug glyph names instead of compact post v3.0",
@@ -42,7 +42,7 @@ export async function runCli(argv: string[]): Promise<number> {
     options: {
       input: { type: "string", default: DEFAULT_INPUT },
       output: { type: "string", default: DEFAULT_OUTPUT },
-      name: { type: "string", default: DEFAULT_NAME },
+      name: { type: "string" },
       lang: { type: "string", default: "typescript" },
       theme: { type: "string", default: "default" },
       "emit-glyph-names": { type: "boolean", default: false },
@@ -75,21 +75,32 @@ export async function runCli(argv: string[]): Promise<number> {
   });
 
   await mkdir(dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, result.ttf);
+  const woff2Only = extname(outputPath).toLowerCase() === ".woff2";
+  const outputWoff2 = woff2Only ? outputPath : woff2SiblingPath(outputPath);
 
-  const outputWoff2 = woff2SiblingPath(outputPath);
-  if (result.woff2) {
-    await writeFile(outputWoff2, result.woff2);
+  if (woff2Only) {
+    if (!result.woff2) {
+      throw new Error("WOFF2 output requested but compression produced no bytes");
+    }
+    await writeFile(outputPath, result.woff2);
+  } else {
+    await writeFile(outputPath, result.ttf);
+    if (result.woff2) {
+      await writeFile(outputWoff2, result.woff2);
+    }
   }
 
   const s = result.stats;
   const darkSummary = COLORED_BUCKETS.map((b) => `${b}=${s.darkPalette[b]}`).join(", ");
   const lightSummary = COLORED_BUCKETS.map((b) => `${b}=${s.lightPalette[b]}`).join(", ");
   const langSummary = s.languageBindings.map((b) => `${b.languageId}(${b.featureTag})`).join(", ");
+  const builtLine = woff2Only
+    ? `Built ${outputPath} (${s.woff2Bytes.toLocaleString("en-US")} bytes WOFF2) in ${s.elapsedMs.toFixed(1)} ms`
+    : `Built ${outputPath} (${s.ttfBytes.toLocaleString("en-US")} bytes) and ${outputWoff2} (${s.woff2Bytes.toLocaleString("en-US")} bytes) in ${s.elapsedMs.toFixed(1)} ms`;
 
   process.stdout.write(
     [
-      `Built ${outputPath} (${s.ttfBytes.toLocaleString("en-US")} bytes) and ${outputWoff2} (${s.woff2Bytes.toLocaleString("en-US")} bytes) in ${s.elapsedMs.toFixed(1)} ms`,
+      builtLine,
       `  Family: ${s.familyName} (${s.subfamily})`,
       `  Languages: ${langSummary}`,
       `  Glyphs: ${s.numGlyphsAfter.toLocaleString("en-US")} (+${s.addedGlyphCount.toLocaleString("en-US")} empty, ${s.colrGlyphCount.toLocaleString("en-US")} COLR v0, ${s.lexExtraGlyphCount} non-ASCII lex, post ${s.postFormat})`,
@@ -103,9 +114,19 @@ export async function runCli(argv: string[]): Promise<number> {
   return 0;
 }
 
-const isMain =
-  process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-if (isMain) {
+function isCliEntrypoint(): boolean {
+  const argv1 = process.argv[1];
+  if (argv1 === undefined) {
+    return false;
+  }
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(argv1));
+  } catch {
+    return import.meta.url === pathToFileURL(resolve(argv1)).href;
+  }
+}
+
+if (isCliEntrypoint()) {
   const code = await runCli(process.argv.slice(2));
   process.exitCode = code;
 }
