@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { patchFont } from "../src/index.ts";
 import {
+  appendEmptyGlyphsTtf,
   BinaryWriter,
   extractFontName,
   extractTables,
@@ -342,6 +343,136 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
     assert.equal(mapCount, 5);
     assert.equal(rebuilt[advOff + 4 + 3], 2, "gid 3 (sourceGid 1) must inherit delta set 2");
     assert.equal(rebuilt[advOff + 4 + 4], 0, "gid 4 (sourceGid 0) must inherit delta set 0");
+  });
+
+  it("skips varDataSize=0 gvar tuples and strictly bounds phantom delta decoding to tupleEnd", () => {
+    const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const { tables } = extractTables(raw);
+    const maxp = tables.get("maxp");
+    assert.ok(maxp);
+    const origGlyphCount = new DataView(maxp.buffer, maxp.byteOffset, maxp.byteLength).getUint16(
+      4,
+      false,
+    );
+
+    // Find a simple glyph with >0 outline points (e.g. 'A' via cmap or first non-empty gid)
+    const loca = tables.get("loca");
+    const head = tables.get("head");
+    const glyf = tables.get("glyf");
+    assert.ok(loca && head && glyf);
+    const indexToLocFormat = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(
+      50,
+      false,
+    );
+    const locaView = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
+    const glyfView = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
+    let srcGid = -1;
+    let outlinePts = 0;
+    for (let gid = 1; gid < Math.min(origGlyphCount, 200); gid += 1) {
+      const start =
+        indexToLocFormat === 0
+          ? locaView.getUint16(gid * 2, false) * 2
+          : locaView.getUint32(gid * 4, false);
+      const end =
+        indexToLocFormat === 0
+          ? locaView.getUint16((gid + 1) * 2, false) * 2
+          : locaView.getUint32((gid + 1) * 4, false);
+      if (end - start >= 12) {
+        const numContours = glyfView.getInt16(start, false);
+        if (numContours > 0) {
+          srcGid = gid;
+          outlinePts = glyfView.getUint16(start + 10 + (numContours - 1) * 2, false) + 1;
+          break;
+        }
+      }
+    }
+    assert.ok(srcGid > 0 && outlinePts > 0, "Expected a non-empty simple glyph in JetBrains Mono");
+
+    // Build a valid GlyphVariationData entry for srcGid with 2 tuples:
+    //   Tuple 0: shared tuple index 0, varDataSize = 0 (legal empty tuple before tuple 1!)
+    //   Tuple 1: shared tuple index 1, private point = phantom point 1 (outlinePts + 1), dx = +120, dy = 0
+    const phantomPt = outlinePts + 1;
+    const tuple1Body = new BinaryWriter(16);
+    tuple1Body.writeUint8(1); // 1 private point
+    if (phantomPt <= 255) {
+      tuple1Body.writeUint8(0x00); // 1-byte run of 1 point
+      tuple1Body.writeUint8(phantomPt);
+    } else {
+      tuple1Body.writeUint8(0x80); // 2-byte run of 1 point
+      tuple1Body.writeUint16(phantomPt);
+    }
+    tuple1Body.writeUint8(0x00); // 1-byte delta run of 1: dx = +120
+    tuple1Body.writeInt8(120);
+    tuple1Body.writeUint8(0x80); // zero delta run of 1: dy = 0
+    const t1Bytes = tuple1Body.toUint8Array();
+
+    const gvd = new BinaryWriter(32);
+    gvd.writeUint16(2); // tupleCount = 2, no shared points
+    gvd.writeUint16(12); // dataOffset = 4 + 2 * 4
+    gvd.writeUint16(0); // tuple 0: varDataSize = 0
+    gvd.writeUint16(0); // shared tuple index 0
+    gvd.writeUint16(t1Bytes.byteLength); // tuple 1: varDataSize
+    gvd.writeUint16(0x2000 | 1); // PRIVATE_POINT_NUMBERS | shared tuple index 1
+    gvd.writeBytes(t1Bytes);
+    if (gvd.length % 2 !== 0) {
+      gvd.writeUint8(0);
+    }
+    const gvdBytes = gvd.toUint8Array();
+
+    // Synthesize a valid 1-axis gvar table (long offsets) with 2 shared tuples
+    const axisCount = 1;
+    const sharedTupleCount = 2;
+    const offsetsEnd = 20 + (origGlyphCount + 1) * 4;
+    const sharedTuplesOffset = offsetsEnd;
+    const dataOffset = sharedTuplesOffset + sharedTupleCount * axisCount * 2;
+    const gvarW = new BinaryWriter(dataOffset + gvdBytes.byteLength);
+    gvarW.writeUint16(1); // major
+    gvarW.writeUint16(0); // minor
+    gvarW.writeUint16(axisCount);
+    gvarW.writeUint16(sharedTupleCount);
+    gvarW.writeUint32(sharedTuplesOffset);
+    gvarW.writeUint16(origGlyphCount);
+    gvarW.writeUint16(1); // long offsets
+    gvarW.writeUint32(dataOffset);
+    for (let g = 0; g <= origGlyphCount; g += 1) {
+      gvarW.writeUint32(g <= srcGid ? 0 : gvdBytes.byteLength);
+    }
+    gvarW.writeInt16(-16384); // shared tuple 0: -1.0
+    gvarW.writeInt16(16384); // shared tuple 1: +1.0
+    gvarW.writeBytes(gvdBytes);
+
+    const modTables = new Map(tables);
+    modTables.delete("HVAR");
+    modTables.set("gvar", gvarW.toUint8Array());
+
+    const appended = appendEmptyGlyphsTtf({
+      tables: modTables,
+      addedMetrics: [{ name: `g${srcGid}.kw`, advanceWidth: 600, lsb: 0, sourceGid: srcGid }],
+      postFormat: "v3",
+    });
+    const outGvar = appended.replacedTables.get("gvar");
+    assert.ok(outGvar, "Expected rebuilt gvar table");
+    const ov = new DataView(outGvar.buffer, outGvar.byteOffset, outGvar.byteLength);
+    const outCount = ov.getUint16(12, false);
+    assert.equal(outCount, origGlyphCount + 1);
+    const outLong = (ov.getUint16(14, false) & 1) !== 0;
+    const outDataOff = ov.getUint32(16, false);
+    const addedOffStart = outLong
+      ? ov.getUint32(20 + origGlyphCount * 4, false)
+      : ov.getUint16(20 + origGlyphCount * 2, false) * 2;
+    const addedOffEnd = outLong
+      ? ov.getUint32(20 + (origGlyphCount + 1) * 4, false)
+      : ov.getUint16(20 + (origGlyphCount + 1) * 2, false) * 2;
+    const addedEntry = outGvar.subarray(outDataOff + addedOffStart, outDataOff + addedOffEnd);
+    assert.ok(addedEntry.byteLength >= 8, "Added glyph should keep tuple 1 phantom delta");
+    const av = new DataView(addedEntry.buffer, addedEntry.byteOffset, addedEntry.byteLength);
+    // Must have ONLY 1 tuple (tuple 1, shared index 1) — tuple 0 (varDataSize=0) must NOT be fabricated!
+    assert.equal(
+      av.getUint16(0, false) & 0x0fff,
+      1,
+      "Empty tuple 0 must be skipped, keeping only tuple 1",
+    );
+    assert.equal(av.getUint16(6, false) & 0x0fff, 1, "Kept tuple must be shared tuple index 1");
   });
 
   it("invokes CLI cleanly through a symlink and defaults --name to '<OriginalFamily> TS'", async () => {

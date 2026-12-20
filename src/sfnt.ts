@@ -995,6 +995,9 @@ function readPackedPoints(
   bytes: Uint8Array,
   startPos: number,
 ): { points: number[] | null; nextPos: number } {
+  if (startPos >= bytes.byteLength) {
+    return { points: [], nextPos: startPos };
+  }
   let pos = startPos;
   let count = bytes[pos] ?? 0;
   pos += 1;
@@ -1002,6 +1005,9 @@ function readPackedPoints(
     return { points: null, nextPos: pos };
   }
   if ((count & 0x80) !== 0) {
+    if (pos >= bytes.byteLength) {
+      return { points: [], nextPos: pos };
+    }
     count = ((count & 0x7f) << 8) | (bytes[pos] ?? 0);
     pos += 1;
   }
@@ -1015,9 +1021,15 @@ function readPackedPoints(
     for (let i = 0; i < runLen && points.length < count; i += 1) {
       let delta: number;
       if (is16) {
+        if (pos + 2 > bytes.byteLength) {
+          return { points, nextPos: bytes.byteLength };
+        }
         delta = ((bytes[pos] ?? 0) << 8) | (bytes[pos + 1] ?? 0);
         pos += 2;
       } else {
+        if (pos + 1 > bytes.byteLength) {
+          return { points, nextPos: bytes.byteLength };
+        }
         delta = bytes[pos] ?? 0;
         pos += 1;
       }
@@ -1045,12 +1057,18 @@ function readPackedDeltas(
       }
     } else if ((ctrl & 0x40) !== 0) {
       for (let i = 0; i < runLen && deltas.length < expectedCount; i += 1) {
+        if (pos + 2 > bytes.byteLength) {
+          return { deltas, nextPos: bytes.byteLength };
+        }
         const raw = ((bytes[pos] ?? 0) << 8) | (bytes[pos + 1] ?? 0);
         deltas.push(raw >= 0x8000 ? raw - 0x10000 : raw);
         pos += 2;
       }
     } else {
       for (let i = 0; i < runLen && deltas.length < expectedCount; i += 1) {
+        if (pos + 1 > bytes.byteLength) {
+          return { deltas, nextPos: bytes.byteLength };
+        }
         const raw = bytes[pos] ?? 0;
         deltas.push(raw >= 0x80 ? raw - 0x100 : raw);
         pos += 1;
@@ -1126,20 +1144,27 @@ function extractPhantomGvarEntry(
     if ((tupleIndex & 0x4000) !== 0) {
       hdrPos += axisCount * 4; // INTERMEDIATE_REGION
     }
-    const coordBytes = slice.subarray(coordStart, hdrPos);
+    const coordEnd = Math.min(dataOffset, hdrPos);
+    const coordBytes = slice.subarray(coordStart, coordEnd);
 
     const tupleEnd = Math.min(slice.byteLength, dataPos + varDataSize);
-    let pos = dataPos;
+    const tupleSlice = slice.subarray(dataPos, tupleEnd);
+    dataPos = tupleEnd;
+
+    if (varDataSize === 0 || tupleSlice.byteLength === 0) {
+      continue;
+    }
+
+    let pos = 0;
     let pts = sharedPoints;
     if ((tupleIndex & 0x2000) !== 0) {
-      const priv = readPackedPoints(slice, pos);
+      const priv = readPackedPoints(tupleSlice, pos);
       pts = priv.points;
       pos = priv.nextPos;
     }
     const numPts = pts === null ? totalPoints : pts.length;
-    const xRes = readPackedDeltas(slice, pos, numPts);
-    const yRes = readPackedDeltas(slice, xRes.nextPos, numPts);
-    dataPos = tupleEnd;
+    const xRes = readPackedDeltas(tupleSlice, pos, numPts);
+    const yRes = readPackedDeltas(tupleSlice, xRes.nextPos, numPts);
 
     const dx: [number, number, number, number] = [0, 0, 0, 0];
     const dy: [number, number, number, number] = [0, 0, 0, 0];

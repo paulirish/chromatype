@@ -269,8 +269,20 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       const lightVal = await page.locator("#editor-light").inputValue();
       assert.equal(lightVal, "const liveTest = 123; // synced");
 
-      // Verify multi-language packing (JSON ss01)
+      // Verify multi-language packing (JSON ss01) + immediate concurrent Download .woff2 does NOT poison cache
+      const dlJson1Promise = page.waitForEvent("download", { timeout: 20_000 });
       await page.locator("#lang-json-checkbox").check();
+      await page.locator("#download-woff2-btn").click();
+      const dlJson1 = await dlJson1Promise;
+      const dlJson1Path = await dlJson1.path();
+      assert.ok(dlJson1Path);
+      const dlJson1Ttf = await decompressWoff2(new Uint8Array(await readFile(dlJson1Path)));
+      const dlJson1Shaper = FontShaper.fromBytes(dlJson1Ttf, "dl-json-1");
+      assert.deepEqual(
+        dlJson1Shaper.getGsubHeader().featureTags,
+        ["calt", "ss01"],
+        "Concurrent WOFF2 download while JSON compile is in-flight must include ss01",
+      );
       await page.waitForFunction(
         () => (document.querySelector("#lang-pack-summary")?.textContent ?? "").includes("ss01"),
         undefined,
@@ -279,7 +291,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       const readout = (await page.locator("#active-feature-readout").textContent()) ?? "";
       assert.ok(readout.includes('"ss01" 1'), `Expected ss01 feature readout, got "${readout}"`);
 
-      // Verify Embed CSS keeps primary calt enabled globally and escapes quotes in family name
+      // Verify Embed CSS keeps primary calt enabled globally, escapes quotes, and matches empty-name fallback ("TS Font")
       const embedCssJson = (await page.locator("#css-embed-code").textContent()) ?? "";
       assert.match(
         embedCssJson,
@@ -289,6 +301,13 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       assert.match(
         embedCssJson,
         /code\.lang-json \{[\s\S]*font-feature-settings: "calt" 0, "ss01" 1;/,
+      );
+      await page.locator("#family-name-input").fill("");
+      const embedCssEmpty = (await page.locator("#css-embed-code").textContent()) ?? "";
+      assert.ok(
+        embedCssEmpty.includes('font-family: "TS Font";') &&
+          embedCssEmpty.includes('src: url("./ts-font.woff2") format("woff2");'),
+        `Cleared family name must consistently fall back to "TS Font" / "./ts-font.woff2":\n${embedCssEmpty}`,
       );
       await page.locator("#family-name-input").fill('My "Quoted" Font');
       const embedCssQuoted = (await page.locator("#css-embed-code").textContent()) ?? "";
@@ -344,8 +363,10 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         { timeout: 10_000 },
       );
 
-      // Upload a CFF .otf font -> must show actionable alert while preserving working font
+      // Upload a CFF .otf font -> must show actionable alert while preserving active font metadata & restoring status on Dismiss
       if (existsSync(INCONSOLATA_OTF_PATH)) {
+        const prevHeadline = (await page.locator("#dropzone-headline").textContent()) ?? "";
+        const prevSubline = (await page.locator("#dropzone-subline").textContent()) ?? "";
         await page.locator("#font-file-input").setInputFiles(INCONSOLATA_OTF_PATH);
         await page.waitForFunction(
           () => !document.querySelector<HTMLElement>("#dropzone-error")?.hidden,
@@ -354,7 +375,14 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         );
         const errText = (await page.locator("#dropzone-error-text").textContent()) ?? "";
         assert.match(errText, /CFF \(\.otf\)/i);
+        assert.equal(await page.locator("#dropzone-headline").textContent(), prevHeadline);
+        assert.equal(await page.locator("#dropzone-subline").textContent(), prevSubline);
         await page.locator("#dismiss-error-btn").click();
+        assert.equal(await page.locator("#compile-dot").getAttribute("data-state"), "ready");
+        assert.match(
+          (await page.locator("#compile-status").textContent()) ?? "",
+          /Built in \d+ ms/,
+        );
       }
 
       // Download .woff2 and verify the blob is a valid wOF2 that shapes in HarfBuzz
