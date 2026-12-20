@@ -1,4 +1,4 @@
-import { BinaryWriter } from './sfnt.ts';
+import { BinaryWriter } from "./sfnt.ts";
 
 export const CPAL_USABLE_WITH_LIGHT_BACKGROUND = 0x0001;
 export const CPAL_USABLE_WITH_DARK_BACKGROUND = 0x0002;
@@ -24,7 +24,7 @@ export interface CpalV1Options {
 }
 
 export function parseHexColor(hex: string): RgbaColor {
-  const cleaned = hex.trim().replace(/^#/, '');
+  const cleaned = hex.trim().replace(/^#/, "");
   if (!/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(cleaned)) {
     throw new RangeError(`Invalid hex color "${hex}" (expected #RRGGBB or #RRGGBBAA)`);
   }
@@ -57,9 +57,12 @@ export function contrastRatio(fgHex: string, bgHex: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-export function buildColrV0(entries: readonly ColrV0Entry[], numPaletteEntries: number): Uint8Array {
+export function buildColrV0(
+  entries: readonly ColrV0Entry[],
+  numPaletteEntries: number,
+): Uint8Array {
   if (entries.length === 0) {
-    throw new Error('Cannot build COLR v0 table with zero entries');
+    throw new Error("Cannot build COLR v0 table with zero entries");
   }
 
   const sorted = [...entries].toSorted((a, b) => a.baseGlyphId - b.baseGlyphId);
@@ -108,11 +111,11 @@ export function buildColrV0(entries: readonly ColrV0Entry[], numPaletteEntries: 
 export function buildCpalV1(options: CpalV1Options): Uint8Array {
   const { palettes, paletteTypes, paletteLabelNameIds, paletteEntryLabelNameIds } = options;
   if (palettes.length === 0) {
-    throw new Error('CPAL table requires at least one palette');
+    throw new Error("CPAL table requires at least one palette");
   }
   const numPaletteEntries = palettes[0]?.length ?? 0;
   if (numPaletteEntries === 0) {
-    throw new Error('CPAL palettes cannot be empty');
+    throw new Error("CPAL palettes cannot be empty");
   }
   for (let i = 0; i < palettes.length; i += 1) {
     const pal = palettes[i];
@@ -121,13 +124,13 @@ export function buildCpalV1(options: CpalV1Options): Uint8Array {
     }
   }
   if (paletteTypes.length !== palettes.length) {
-    throw new Error('CPAL paletteTypes length must match palettes length');
+    throw new Error("CPAL paletteTypes length must match palettes length");
   }
   if (paletteLabelNameIds.length !== palettes.length) {
-    throw new Error('CPAL paletteLabelNameIds length must match palettes length');
+    throw new Error("CPAL paletteLabelNameIds length must match palettes length");
   }
   if (paletteEntryLabelNameIds.length !== numPaletteEntries) {
-    throw new Error('CPAL paletteEntryLabelNameIds length must match numPaletteEntries');
+    throw new Error("CPAL paletteEntryLabelNameIds length must match numPaletteEntries");
   }
 
   const numPalettes = palettes.length;

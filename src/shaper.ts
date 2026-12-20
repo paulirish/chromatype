@@ -1,17 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { Blob as HbBlob, Buffer as HbBuffer, Face, Feature, Font, shape } from 'harfbuzzjs';
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Blob as HbBlob, Buffer as HbBuffer, Face, Feature, Font, shape } from "harfbuzzjs";
 import {
   CPAL_USABLE_WITH_DARK_BACKGROUND,
   CPAL_USABLE_WITH_LIGHT_BACKGROUND,
-} from './colr-cpal.ts';
-import {
-  BUCKETS,
-  BUCKET_PALETTE_INDEX,
-  COLORED_BUCKETS,
-} from './grammar/themes.ts';
-import type { ColorBucket, ColoredBucket } from './grammar/themes.ts';
-import { verifyGvarSync, verifySfntChecksums } from './sfnt.ts';
+} from "./colr-cpal.ts";
+import { BUCKETS, BUCKET_PALETTE_INDEX, COLORED_BUCKETS } from "./grammar/themes.ts";
+import type { ColorBucket, ColoredBucket } from "./grammar/themes.ts";
+import { verifyGvarSync, verifySfntChecksums } from "./sfnt.ts";
 
 export {
   BUCKETS,
@@ -26,51 +22,280 @@ export type { ColorBucket, ColoredBucket };
 
 export const PALETTE_INDEX_BUCKET: readonly ColoredBucket[] = COLORED_BUCKETS;
 
-export const DEFAULT_FONT_PATH = fileURLToPath(new URL('../dist/ts-font.ttf', import.meta.url));
-export const DEFAULT_WOFF2_PATH = fileURLToPath(new URL('../dist/ts-font.woff2', import.meta.url));
+export const DEFAULT_FONT_PATH = fileURLToPath(new URL("../dist/ts-font.ttf", import.meta.url));
+export const DEFAULT_WOFF2_PATH = fileURLToPath(new URL("../dist/ts-font.woff2", import.meta.url));
 
 const SUFFIX_TO_BUCKET: ReadonlyMap<string, ColoredBucket> = new Map([
-  ['.cmt', 'cmt'],
-  ['.str', 'str'],
-  ['.kw', 'kw'],
-  ['.num', 'num'],
-  ['.fn', 'fn'],
-  ['.type', 'type'],
-  ['.op', 'op'],
-  ['.dec', 'dec'],
+  [".cmt", "cmt"],
+  [".str", "str"],
+  [".kw", "kw"],
+  [".num", "num"],
+  [".fn", "fn"],
+  [".type", "type"],
+  [".op", "op"],
+  [".dec", "dec"],
 ]);
 
 // Standard 258 Macintosh glyph names for `post` format 2.0 (OpenType spec).
 const MAC_STANDARD_GLYPH_NAMES: readonly string[] = [
-  '.notdef', '.null', 'nonmarkingreturn', 'space', 'exclam', 'quotedbl', 'numbersign', 'dollar',
-  'percent', 'ampersand', 'quotesingle', 'parenleft', 'parenright', 'asterisk', 'plus', 'comma',
-  'hyphen', 'period', 'slash', 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
-  'eight', 'nine', 'colon', 'semicolon', 'less', 'equal', 'greater', 'question', 'at', 'A', 'B',
-  'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U',
-  'V', 'W', 'X', 'Y', 'Z', 'bracketleft', 'backslash', 'bracketright', 'asciicircum', 'underscore',
-  'grave', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q',
-  'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'braceleft', 'bar', 'braceright', 'asciitilde',
-  'Adieresis', 'Aring', 'Ccedilla', 'Eacute', 'Ntilde', 'Odieresis', 'Udieresis', 'aacute',
-  'agrave', 'acircumflex', 'adieresis', 'atilde', 'aring', 'ccedilla', 'eacute', 'egrave',
-  'ecircumflex', 'edieresis', 'iacute', 'igrave', 'icircumflex', 'idieresis', 'ntilde', 'oacute',
-  'ograve', 'ocircumflex', 'odieresis', 'otilde', 'uacute', 'ugrave', 'ucircumflex', 'udieresis',
-  'dagger', 'degree', 'cent', 'sterling', 'section', 'bullet', 'paragraph', 'germandbls',
-  'registered', 'copyright', 'trademark', 'acute', 'dieresis', 'notequal', 'AE', 'Oslash',
-  'infinity', 'plusminus', 'lessequal', 'greaterequal', 'yen', 'mu', 'partialdiff', 'summation',
-  'product', 'pi', 'integral', 'ordfeminine', 'ordmasculine', 'Omega', 'ae', 'oslash',
-  'questiondown', 'exclamdown', 'logicalnot', 'radical', 'florin', 'approxequal', 'Delta',
-  'guillemotleft', 'guillemotright', 'ellipsis', 'nonbreakingspace', 'Agrave', 'Atilde', 'Otilde',
-  'OE', 'oe', 'endash', 'emdash', 'quotedblleft', 'quotedblright', 'quoteleft', 'quoteright',
-  'divide', 'lozenge', 'ydieresis', 'Ydieresis', 'fraction', 'currency', 'guilsinglleft',
-  'guilsinglright', 'fi', 'fl', 'daggerdbl', 'periodcentered', 'quotesinglbase', 'quotedblbase',
-  'perthousand', 'Acircumflex', 'Ecircumflex', 'Aacute', 'Edieresis', 'Egrave', 'Iacute',
-  'Icircumflex', 'Idieresis', 'Igrave', 'Oacute', 'Ocircumflex', 'apple', 'Ograve', 'Uacute',
-  'Ucircumflex', 'Ugrave', 'dotlessi', 'circumflex', 'tilde', 'macron', 'breve', 'dotaccent',
-  'ring', 'cedilla', 'hungarumlaut', 'ogonek', 'caron', 'Lslash', 'lslash', 'Scaron', 'scaron',
-  'Zcaron', 'zcaron', 'brokenbar', 'Eth', 'eth', 'Yacute', 'yacute', 'Thorn', 'thorn', 'minus',
-  'multiply', 'onesuperior', 'twosuperior', 'threesuperior', 'onehalf', 'onequarter',
-  'threequarters', 'franc', 'Gbreve', 'gbreve', 'Idotaccent', 'Scedilla', 'scedilla', 'Cacute',
-  'cacute', 'Ccaron', 'ccaron', 'dcroat',
+  ".notdef",
+  ".null",
+  "nonmarkingreturn",
+  "space",
+  "exclam",
+  "quotedbl",
+  "numbersign",
+  "dollar",
+  "percent",
+  "ampersand",
+  "quotesingle",
+  "parenleft",
+  "parenright",
+  "asterisk",
+  "plus",
+  "comma",
+  "hyphen",
+  "period",
+  "slash",
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "colon",
+  "semicolon",
+  "less",
+  "equal",
+  "greater",
+  "question",
+  "at",
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
+  "O",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z",
+  "bracketleft",
+  "backslash",
+  "bracketright",
+  "asciicircum",
+  "underscore",
+  "grave",
+  "a",
+  "b",
+  "c",
+  "d",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "o",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "v",
+  "w",
+  "x",
+  "y",
+  "z",
+  "braceleft",
+  "bar",
+  "braceright",
+  "asciitilde",
+  "Adieresis",
+  "Aring",
+  "Ccedilla",
+  "Eacute",
+  "Ntilde",
+  "Odieresis",
+  "Udieresis",
+  "aacute",
+  "agrave",
+  "acircumflex",
+  "adieresis",
+  "atilde",
+  "aring",
+  "ccedilla",
+  "eacute",
+  "egrave",
+  "ecircumflex",
+  "edieresis",
+  "iacute",
+  "igrave",
+  "icircumflex",
+  "idieresis",
+  "ntilde",
+  "oacute",
+  "ograve",
+  "ocircumflex",
+  "odieresis",
+  "otilde",
+  "uacute",
+  "ugrave",
+  "ucircumflex",
+  "udieresis",
+  "dagger",
+  "degree",
+  "cent",
+  "sterling",
+  "section",
+  "bullet",
+  "paragraph",
+  "germandbls",
+  "registered",
+  "copyright",
+  "trademark",
+  "acute",
+  "dieresis",
+  "notequal",
+  "AE",
+  "Oslash",
+  "infinity",
+  "plusminus",
+  "lessequal",
+  "greaterequal",
+  "yen",
+  "mu",
+  "partialdiff",
+  "summation",
+  "product",
+  "pi",
+  "integral",
+  "ordfeminine",
+  "ordmasculine",
+  "Omega",
+  "ae",
+  "oslash",
+  "questiondown",
+  "exclamdown",
+  "logicalnot",
+  "radical",
+  "florin",
+  "approxequal",
+  "Delta",
+  "guillemotleft",
+  "guillemotright",
+  "ellipsis",
+  "nonbreakingspace",
+  "Agrave",
+  "Atilde",
+  "Otilde",
+  "OE",
+  "oe",
+  "endash",
+  "emdash",
+  "quotedblleft",
+  "quotedblright",
+  "quoteleft",
+  "quoteright",
+  "divide",
+  "lozenge",
+  "ydieresis",
+  "Ydieresis",
+  "fraction",
+  "currency",
+  "guilsinglleft",
+  "guilsinglright",
+  "fi",
+  "fl",
+  "daggerdbl",
+  "periodcentered",
+  "quotesinglbase",
+  "quotedblbase",
+  "perthousand",
+  "Acircumflex",
+  "Ecircumflex",
+  "Aacute",
+  "Edieresis",
+  "Egrave",
+  "Iacute",
+  "Icircumflex",
+  "Idieresis",
+  "Igrave",
+  "Oacute",
+  "Ocircumflex",
+  "apple",
+  "Ograve",
+  "Uacute",
+  "Ucircumflex",
+  "Ugrave",
+  "dotlessi",
+  "circumflex",
+  "tilde",
+  "macron",
+  "breve",
+  "dotaccent",
+  "ring",
+  "cedilla",
+  "hungarumlaut",
+  "ogonek",
+  "caron",
+  "Lslash",
+  "lslash",
+  "Scaron",
+  "scaron",
+  "Zcaron",
+  "zcaron",
+  "brokenbar",
+  "Eth",
+  "eth",
+  "Yacute",
+  "yacute",
+  "Thorn",
+  "thorn",
+  "minus",
+  "multiply",
+  "onesuperior",
+  "twosuperior",
+  "threesuperior",
+  "onehalf",
+  "onequarter",
+  "threequarters",
+  "franc",
+  "Gbreve",
+  "gbreve",
+  "Idotaccent",
+  "Scedilla",
+  "scedilla",
+  "Cacute",
+  "cacute",
+  "Ccaron",
+  "ccaron",
+  "dcroat",
 ];
 
 export interface ShapedChar {
@@ -154,16 +379,16 @@ function readTag(view: DataView, offset: number): string {
 }
 
 function toHexByte(value: number): string {
-  return value.toString(16).padStart(2, '0');
+  return value.toString(16).padStart(2, "0");
 }
 
 export function bucketFromGlyphName(glyphName: string): ColorBucket {
-  const dotIdx = glyphName.lastIndexOf('.');
+  const dotIdx = glyphName.lastIndexOf(".");
   if (dotIdx <= 0) {
-    return 'plain';
+    return "plain";
   }
   const suffix = glyphName.slice(dotIdx);
-  return SUFFIX_TO_BUCKET.get(suffix) ?? 'plain';
+  return SUFFIX_TO_BUCKET.get(suffix) ?? "plain";
 }
 
 export function parseSfntTables(data: Uint8Array): Map<string, Uint8Array> {
@@ -188,7 +413,10 @@ export function parsePostVersion(postData: Uint8Array): number {
   if (postData.byteLength < 4) {
     throw new Error(`Invalid post table: too short (${postData.byteLength} bytes)`);
   }
-  return new DataView(postData.buffer, postData.byteOffset, postData.byteLength).getUint32(0, false);
+  return new DataView(postData.buffer, postData.byteOffset, postData.byteLength).getUint32(
+    0,
+    false,
+  );
 }
 
 export function parsePostV2GlyphNames(postData: Uint8Array): string[] | undefined {
@@ -206,7 +434,7 @@ export function parsePostV2GlyphNames(postData: Uint8Array): string[] | undefine
 
   const extraNames: string[] = [];
   let cursor = 34 + numGlyphs * 2;
-  const decoder = new TextDecoder('ascii');
+  const decoder = new TextDecoder("ascii");
   while (cursor < postData.byteLength) {
     const strLen = view.getUint8(cursor);
     cursor += 1;
@@ -403,11 +631,11 @@ export class FontShaper {
   readonly #colrBucketByGid: Map<number, ColoredBucket>;
 
   constructor(source: string | Uint8Array = DEFAULT_FONT_PATH, label?: string) {
-    if (typeof source === 'string') {
+    if (typeof source === "string") {
       this.fontPath = source;
       this.rawBytes = new Uint8Array(readFileSync(source));
     } else {
-      this.fontPath = label ?? '<memory>';
+      this.fontPath = label ?? "<memory>";
       this.rawBytes = source;
     }
     this.tables = parseSfntTables(this.rawBytes);
@@ -416,16 +644,16 @@ export class FontShaper {
     this.#face = new Face(blob);
     this.#font = new Font(this.#face);
     this.upem = this.#face.upem;
-    this.#defaultFeatures = buildFeatures(['+calt']);
+    this.#defaultFeatures = buildFeatures(["+calt"]);
 
-    const postData = this.requireTable('post');
+    const postData = this.requireTable("post");
     this.postVersion = parsePostVersion(postData);
     this.#glyphNames = parsePostV2GlyphNames(postData);
 
     // Primary color bucket source of truth: COLR v0 table (`glyphId -> paletteIndex -> bucket`).
     // Works identically on post v3.0 web fonts and directly verifies what Chrome paints.
     this.#colrBucketByGid = new Map();
-    const colrData = this.tables.get('COLR');
+    const colrData = this.tables.get("COLR");
     if (colrData) {
       const colr = parseColrTable(colrData);
       for (const rec of colr.baseGlyphRecords) {
@@ -439,12 +667,12 @@ export class FontShaper {
 
     const spaceGid = this.#font.nominalGlyph(0x20);
     if (spaceGid === undefined) {
-      throw new Error('Font does not contain a space (U+0020) glyph');
+      throw new Error("Font does not contain a space (U+0020) glyph");
     }
     this.monospaceAdvance = this.#font.glyphHAdvance(spaceGid);
   }
 
-  static fromBytes(bytes: Uint8Array, label = '<memory>'): FontShaper {
+  static fromBytes(bytes: Uint8Array, label = "<memory>"): FontShaper {
     return new FontShaper(bytes, label);
   }
 
@@ -469,23 +697,23 @@ export class FontShaper {
   }
 
   getColrTable(): ParsedColrV0 {
-    return parseColrTable(this.requireTable('COLR'));
+    return parseColrTable(this.requireTable("COLR"));
   }
 
   getCpalTable(): ParsedCpalTable {
-    return parseCpalTable(this.requireTable('CPAL'));
+    return parseCpalTable(this.requireTable("CPAL"));
   }
 
   getHmtxTable(): ParsedHmtx {
     return parseHmtxTable(
-      this.requireTable('hmtx'),
-      this.requireTable('hhea'),
-      this.requireTable('maxp'),
+      this.requireTable("hmtx"),
+      this.requireTable("hhea"),
+      this.requireTable("maxp"),
     );
   }
 
   getGsubHeader(): ParsedGsubHeader {
-    return parseGsubHeader(this.requireTable('GSUB'));
+    return parseGsubHeader(this.requireTable("GSUB"));
   }
 
   shape(text: string, features?: readonly string[]): ShapedChar[] {
@@ -502,7 +730,7 @@ export class FontShaper {
       const glyphId = info.codepoint;
       const glyphName = this.#glyphNames?.[glyphId] ?? `gid${glyphId}`;
       const cp = text.codePointAt(info.cluster);
-      const char = cp !== undefined ? String.fromCodePoint(cp) : '';
+      const char = cp !== undefined ? String.fromCodePoint(cp) : "";
 
       // COLR v0 is the authoritative color mapping; fall back to post v2 suffix only if absent (e.g. space.cmt).
       const colrBucket = this.#colrBucketByGid.get(glyphId);

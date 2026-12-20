@@ -16,16 +16,16 @@ const CHECKSUM_ADJUSTMENT_MAGIC = 0xb1b0afba;
 
 /** Tables stripped when appending glyphs to TrueType/variable fonts so Chrome/OTS stays consistent. */
 export const STRIPPED_TABLES: readonly string[] = [
-  'feat',
-  'morx',
-  'mort',
-  'HVAR',
-  'MVAR',
-  'VVAR',
-  'DSIG',
+  "feat",
+  "morx",
+  "mort",
+  "HVAR",
+  "MVAR",
+  "VVAR",
+  "DSIG",
 ];
 
-export type OutlineFormat = 'truetype' | 'cff';
+export type OutlineFormat = "truetype" | "cff";
 
 export interface SfntTableRecord {
   tag: string;
@@ -61,7 +61,7 @@ export interface AddedGlyphMetric {
 export interface AppendEmptyGlyphsOptions {
   tables: ReadonlyMap<string, Uint8Array>;
   addedMetrics: readonly AddedGlyphMetric[];
-  postFormat: 'v2' | 'v3';
+  postFormat: "v2" | "v3";
 }
 
 export interface AppendedTablesResult {
@@ -255,14 +255,14 @@ export function parseDirectory(bytes: Uint8Array): SfntDirectory {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const signature = view.getUint32(0, false);
   if (signature === WOFF_SIGNATURE) {
-    throw new Error('WOFF 1.0 input is not supported; pass a .ttf or .woff2 font');
+    throw new Error("WOFF 1.0 input is not supported; pass a .ttf or .woff2 font");
   }
   if (
     signature !== SFNT_SIGNATURE_TTF &&
     signature !== SFNT_SIGNATURE_TRUE &&
     signature !== SFNT_SIGNATURE_CFF
   ) {
-    throw new Error(`Unsupported SFNT signature: 0x${signature.toString(16).padStart(8, '0')}`);
+    throw new Error(`Unsupported SFNT signature: 0x${signature.toString(16).padStart(8, "0")}`);
   }
 
   const numTables = view.getUint16(4, false);
@@ -279,7 +279,9 @@ export function parseDirectory(bytes: Uint8Array): SfntDirectory {
     const offset = view.getUint32(off + 8, false);
     const length = view.getUint32(off + 12, false);
     if (offset + length > bytes.byteLength) {
-      throw new Error(`Corrupt SFNT table '${tag}': range [${offset}, ${offset + length}] exceeds file`);
+      throw new Error(
+        `Corrupt SFNT table '${tag}': range [${offset}, ${offset + length}] exceeds file`,
+      );
     }
     const rec: SfntTableRecord = { tag, checksum, offset, length };
     tables.push(rec);
@@ -302,13 +304,17 @@ export function extractTables(bytes: Uint8Array): {
 }
 
 export function detectOutlineFormat(dir: SfntDirectory): OutlineFormat {
-  if (dir.tableMap.has('CFF ') || dir.tableMap.has('CFF2') || dir.signature === SFNT_SIGNATURE_CFF) {
-    return 'cff';
+  if (
+    dir.tableMap.has("CFF ") ||
+    dir.tableMap.has("CFF2") ||
+    dir.signature === SFNT_SIGNATURE_CFF
+  ) {
+    return "cff";
   }
-  if (dir.tableMap.has('glyf') && dir.tableMap.has('loca')) {
-    return 'truetype';
+  if (dir.tableMap.has("glyf") && dir.tableMap.has("loca")) {
+    return "truetype";
   }
-  throw new Error('Font has neither TrueType (glyf/loca) nor CFF outlines');
+  throw new Error("Font has neither TrueType (glyf/loca) nor CFF outlines");
 }
 
 export function rewriteSfnt(
@@ -334,11 +340,11 @@ export function rewriteSfnt(
     }
   }
 
-  const headRaw = entries.get('head');
+  const headRaw = entries.get("head");
   if (headRaw && headRaw.byteLength >= 12) {
     const headCopy = new Uint8Array(headRaw);
     new DataView(headCopy.buffer).setUint32(8, 0, false);
-    entries.set('head', headCopy);
+    entries.set("head", headCopy);
   }
 
   const sortedTags = [...entries.keys()].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -381,7 +387,7 @@ export function rewriteSfnt(
     view.setUint32(dirOff + 8, rec.offset, false);
     view.setUint32(dirOff + 12, rec.length, false);
     out.set(rec.data, rec.offset);
-    if (rec.tag === 'head') {
+    if (rec.tag === "head") {
       headOffset = rec.offset;
     }
   }
@@ -401,7 +407,7 @@ export function verifySfntChecksums(bytes: Uint8Array): ChecksumVerification {
 
   for (const rec of dir.tables) {
     let data = bytes.subarray(rec.offset, rec.offset + rec.length);
-    if (rec.tag === 'head' && data.byteLength >= 12) {
+    if (rec.tag === "head" && data.byteLength >= 12) {
       const headZeroed = new Uint8Array(data);
       new DataView(headZeroed.buffer).setUint32(8, 0, false);
       data = headZeroed;
@@ -486,7 +492,7 @@ function parseCmapFormat12(view: DataView, subtableOffset: number): Map<number, 
 
 export function parseCmap(cmapBytes: Uint8Array): Map<number, number> {
   if (cmapBytes.byteLength < 4) {
-    throw new Error('Invalid cmap table: too short');
+    throw new Error("Invalid cmap table: too short");
   }
   const view = new DataView(cmapBytes.buffer, cmapBytes.byteOffset, cmapBytes.byteLength);
   const numTables = view.getUint16(2, false);
@@ -503,7 +509,8 @@ export function parseCmap(cmapBytes: Uint8Array): Map<number, number> {
       continue;
     }
     const format = view.getUint16(subOffset, false);
-    const isUnicodeFull = (platformId === 3 && encodingId === 10) || (platformId === 0 && encodingId === 4);
+    const isUnicodeFull =
+      (platformId === 3 && encodingId === 10) || (platformId === 0 && encodingId === 4);
     const isUnicodeBmp =
       (platformId === 3 && encodingId === 1) ||
       (platformId === 0 && (encodingId === 3 || encodingId === 0));
@@ -521,7 +528,7 @@ export function parseCmap(cmapBytes: Uint8Array): Map<number, number> {
   if (format4Offset >= 0) {
     return parseCmapFormat4(view, format4Offset);
   }
-  throw new Error('Input font has no Unicode cmap Format 4 or Format 12 subtable');
+  throw new Error("Input font has no Unicode cmap Format 4 or Format 12 subtable");
 }
 
 export function readAdvanceWidths(tables: ReadonlyMap<string, Uint8Array>): {
@@ -530,14 +537,17 @@ export function readAdvanceWidths(tables: ReadonlyMap<string, Uint8Array>): {
   advances: Uint16Array;
   lsbs: Int16Array;
 } {
-  const maxp = tables.get('maxp');
-  const hhea = tables.get('hhea');
-  const hmtx = tables.get('hmtx');
+  const maxp = tables.get("maxp");
+  const hhea = tables.get("hhea");
+  const hmtx = tables.get("hmtx");
   if (!maxp || !hhea || !hmtx) {
-    throw new Error('Font is missing required maxp, hhea, or hmtx table');
+    throw new Error("Font is missing required maxp, hhea, or hmtx table");
   }
   const numGlyphs = new DataView(maxp.buffer, maxp.byteOffset, maxp.byteLength).getUint16(4, false);
-  const numberOfHMetrics = new DataView(hhea.buffer, hhea.byteOffset, hhea.byteLength).getUint16(34, false);
+  const numberOfHMetrics = new DataView(hhea.buffer, hhea.byteOffset, hhea.byteLength).getUint16(
+    34,
+    false,
+  );
   const hmtxView = new DataView(hmtx.buffer, hmtx.byteOffset, hmtx.byteLength);
 
   const advances = new Uint16Array(numGlyphs);
@@ -563,18 +573,23 @@ export function getEmptyContourGlyphIds(
   tables: ReadonlyMap<string, Uint8Array>,
   candidateGids: Iterable<number>,
 ): Set<number> {
-  const head = tables.get('head');
-  const loca = tables.get('loca');
-  const glyf = tables.get('glyf');
+  const head = tables.get("head");
+  const loca = tables.get("loca");
+  const glyf = tables.get("glyf");
   if (!head || !loca || !glyf) {
-    throw new Error('Font is missing required head, loca, or glyf table');
+    throw new Error("Font is missing required head, loca, or glyf table");
   }
-  const indexToLocFormat = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(50, false);
+  const indexToLocFormat = new DataView(head.buffer, head.byteOffset, head.byteLength).getInt16(
+    50,
+    false,
+  );
   const locaView = new DataView(loca.buffer, loca.byteOffset, loca.byteLength);
   const glyfView = new DataView(glyf.buffer, glyf.byteOffset, glyf.byteLength);
 
   const readLoca = (gid: number): number =>
-    indexToLocFormat === 0 ? locaView.getUint16(gid * 2, false) * 2 : locaView.getUint32(gid * 4, false);
+    indexToLocFormat === 0
+      ? locaView.getUint16(gid * 2, false) * 2
+      : locaView.getUint32(gid * 4, false);
 
   const empty = new Set<number>();
   for (const gid of candidateGids) {
@@ -597,14 +612,16 @@ function rebuildHmtxAndHhea(
   addedMetrics: readonly AddedGlyphMetric[],
 ): { hmtx: Uint8Array; hhea: Uint8Array; numGlyphsBefore: number; numGlyphsAfter: number } {
   const { numGlyphs, advances, lsbs } = readAdvanceWidths(tables);
-  const hheaOrig = tables.get('hhea');
+  const hheaOrig = tables.get("hhea");
   if (!hheaOrig) {
-    throw new Error('Missing hhea table');
+    throw new Error("Missing hhea table");
   }
 
   const numGlyphsAfter = numGlyphs + addedMetrics.length;
   if (numGlyphsAfter > 0xffff) {
-    throw new RangeError(`Total glyph count ${numGlyphsAfter} exceeds OpenType uint16 limit (65535)`);
+    throw new RangeError(
+      `Total glyph count ${numGlyphsAfter} exceeds OpenType uint16 limit (65535)`,
+    );
   }
 
   const hmtx = new Uint8Array(numGlyphsAfter * 4);
@@ -643,7 +660,9 @@ function rebuildLocaAndHead(
   const offsets: number[] = [];
   for (let i = 0; i <= numGlyphsBefore; i += 1) {
     offsets.push(
-      indexToLocFormat === 0 ? locaView.getUint16(i * 2, false) * 2 : locaView.getUint32(i * 4, false),
+      indexToLocFormat === 0
+        ? locaView.getUint16(i * 2, false) * 2
+        : locaView.getUint32(i * 4, false),
     );
   }
   const lastOffset = offsets[numGlyphsBefore] ?? 0;
@@ -689,7 +708,7 @@ export function rebuildGvarTable(gvarData: Uint8Array, addedGlyphCount: number):
 
   const oldOffsetsEnd = 20 + (glyphCount + 1) * offsetSize;
   if (oldOffsetsEnd > gvarData.byteLength) {
-    throw new Error('Corrupt gvar table: offsets array exceeds table size');
+    throw new Error("Corrupt gvar table: offsets array exceeds table size");
   }
 
   const lastOffset = isLongOffsets
@@ -725,14 +744,14 @@ export function rebuildGvarTable(gvarData: Uint8Array, addedGlyphCount: number):
 }
 
 export function verifyGvarSync(tables: ReadonlyMap<string, Uint8Array>): GvarSyncVerification {
-  const gvar = tables.get('gvar');
+  const gvar = tables.get("gvar");
   if (!gvar) {
     return { present: false, ok: true, errors: [] };
   }
   const errors: string[] = [];
-  const maxp = tables.get('maxp');
+  const maxp = tables.get("maxp");
   if (!maxp || gvar.byteLength < 20) {
-    return { present: true, ok: false, errors: ['Missing maxp or truncated gvar'] };
+    return { present: true, ok: false, errors: ["Missing maxp or truncated gvar"] };
   }
   const numGlyphs = new DataView(maxp.buffer, maxp.byteOffset, maxp.byteLength).getUint16(4, false);
   const view = new DataView(gvar.buffer, gvar.byteOffset, gvar.byteLength);
@@ -743,7 +762,7 @@ export function verifyGvarSync(tables: ReadonlyMap<string, Uint8Array>): GvarSyn
   if (glyphCount !== numGlyphs) {
     errors.push(`gvar glyphCount (${glyphCount}) != maxp numGlyphs (${numGlyphs})`);
   }
-  for (const tag of ['HVAR', 'MVAR', 'VVAR']) {
+  for (const tag of ["HVAR", "MVAR", "VVAR"]) {
     if (tables.has(tag)) {
       errors.push(`Variable font still contains unpatched '${tag}' table`);
     }
@@ -758,7 +777,9 @@ export function verifyGvarSync(tables: ReadonlyMap<string, Uint8Array>): GvarSyn
     prev = raw;
   }
   if (dataOffset + prev > gvar.byteLength) {
-    errors.push(`gvar variation data (${dataOffset + prev}) exceeds table size (${gvar.byteLength})`);
+    errors.push(
+      `gvar variation data (${dataOffset + prev}) exceeds table size (${gvar.byteLength})`,
+    );
   }
 
   return { present: true, ok: errors.length === 0, errors };
@@ -768,12 +789,12 @@ function rebuildPostTable(
   postOrig: Uint8Array,
   numGlyphsBefore: number,
   addedNames: readonly string[],
-  postFormat: 'v2' | 'v3',
+  postFormat: "v2" | "v3",
 ): Uint8Array {
   if (postOrig.byteLength < 32) {
     throw new Error(`Invalid post table: too short (${postOrig.byteLength} bytes)`);
   }
-  if (postFormat === 'v3') {
+  if (postFormat === "v3") {
     const out = new Uint8Array(32);
     out.set(postOrig.subarray(0, 32), 0);
     new DataView(out.buffer).setUint32(0, 0x00030000, false);
@@ -858,12 +879,12 @@ function rebuildPostTable(
 
 export function appendEmptyGlyphsTtf(options: AppendEmptyGlyphsOptions): AppendedTablesResult {
   const { tables, addedMetrics, postFormat } = options;
-  const headOrig = tables.get('head');
-  const maxpOrig = tables.get('maxp');
-  const locaOrig = tables.get('loca');
-  const postOrig = tables.get('post');
+  const headOrig = tables.get("head");
+  const maxpOrig = tables.get("maxp");
+  const locaOrig = tables.get("loca");
+  const postOrig = tables.get("post");
   if (!headOrig || !maxpOrig || !locaOrig || !postOrig) {
-    throw new Error('Input TrueType font is missing head, maxp, loca, or post table');
+    throw new Error("Input TrueType font is missing head, maxp, loca, or post table");
   }
 
   const { hmtx, hhea, numGlyphsBefore, numGlyphsAfter } = rebuildHmtxAndHhea(tables, addedMetrics);
@@ -884,18 +905,18 @@ export function appendEmptyGlyphsTtf(options: AppendEmptyGlyphsOptions): Appende
   );
 
   const replacedTables = new Map<string, Uint8Array>([
-    ['head', head],
-    ['hhea', hhea],
-    ['maxp', maxp],
-    ['hmtx', hmtx],
-    ['loca', loca],
-    ['post', post],
+    ["head", head],
+    ["hhea", hhea],
+    ["maxp", maxp],
+    ["hmtx", hmtx],
+    ["loca", loca],
+    ["post", post],
   ]);
 
-  const gvarOrig = tables.get('gvar');
+  const gvarOrig = tables.get("gvar");
   let patchedGvar = false;
   if (gvarOrig) {
-    replacedTables.set('gvar', rebuildGvarTable(gvarOrig, addedMetrics.length));
+    replacedTables.set("gvar", rebuildGvarTable(gvarOrig, addedMetrics.length));
     patchedGvar = true;
   }
 
@@ -927,7 +948,7 @@ function encodeUtf16Be(text: string): Uint8Array {
 
 function decodeUtf16Be(bytes: Uint8Array): string {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let out = '';
+  let out = "";
   for (let i = 0; i + 1 < bytes.byteLength; i += 2) {
     out += String.fromCharCode(view.getUint16(i, false));
   }
@@ -947,12 +968,12 @@ function decodeNameBytes(platformId: number, bytes: Uint8Array): string {
   if (platformId === 0 || platformId === 3) {
     return decodeUtf16Be(bytes);
   }
-  return new TextDecoder('latin1').decode(bytes);
+  return new TextDecoder("latin1").decode(bytes);
 }
 
 function parseNameRecords(nameTable: Uint8Array): RawNameRecord[] {
   if (nameTable.byteLength < 6) {
-    throw new Error('Invalid name table: too short');
+    throw new Error("Invalid name table: too short");
   }
   const view = new DataView(nameTable.buffer, nameTable.byteOffset, nameTable.byteLength);
   const count = view.getUint16(2, false);
@@ -988,19 +1009,21 @@ function parseNameRecords(nameTable: Uint8Array): RawNameRecord[] {
 export function extractFontName(nameTable: Uint8Array, targetNameId: number): string {
   const records = parseNameRecords(nameTable);
   const preferred =
-    records.find((r) => r.nameId === targetNameId && r.platformId === 3 && r.languageId === 0x0409) ??
+    records.find(
+      (r) => r.nameId === targetNameId && r.platformId === 3 && r.languageId === 0x0409,
+    ) ??
     records.find((r) => r.nameId === targetNameId && r.platformId === 3) ??
     records.find((r) => r.nameId === targetNameId && r.platformId === 0) ??
     records.find((r) => r.nameId === targetNameId);
-  return preferred ? decodeNameBytes(preferred.platformId, preferred.bytes).trim() : '';
+  return preferred ? decodeNameBytes(preferred.platformId, preferred.bytes).trim() : "";
 }
 
 export function rebuildNameTable(options: NameRewriteOptions): NameRewriteResult {
   const { nameTable, familyName, extraLabels } = options;
   const records = parseNameRecords(nameTable);
-  const subfamily = extractFontName(nameTable, 2) || 'Regular';
-  const psFamily = familyName.replace(/[^A-Za-z0-9]/g, '') || 'TSFont';
-  const psSubfamily = subfamily.replace(/[^A-Za-z0-9]/g, '') || 'Regular';
+  const subfamily = extractFontName(nameTable, 2) || "Regular";
+  const psFamily = familyName.replace(/[^A-Za-z0-9]/g, "") || "TSFont";
+  const psSubfamily = subfamily.replace(/[^A-Za-z0-9]/g, "") || "Regular";
   const psName = `${psFamily}-${psSubfamily}`;
   const fullName = `${familyName} ${subfamily}`;
   const uniqueId = `1.000;TSFT;${psName}`;

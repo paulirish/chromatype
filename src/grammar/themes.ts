@@ -1,9 +1,9 @@
-import { contrastRatio, parseHexColor } from '../colr-cpal.ts';
+import { contrastRatio, parseHexColor } from "../colr-cpal.ts";
 
-export const BUCKETS = ['plain', 'cmt', 'str', 'kw', 'num', 'fn', 'type', 'op', 'dec'] as const;
+export const BUCKETS = ["plain", "cmt", "str", "kw", "num", "fn", "type", "op", "dec"] as const;
 export type ColorBucket = (typeof BUCKETS)[number];
 
-export const COLORED_BUCKETS = ['cmt', 'str', 'kw', 'num', 'fn', 'type', 'op', 'dec'] as const;
+export const COLORED_BUCKETS = ["cmt", "str", "kw", "num", "fn", "type", "op", "dec"] as const;
 export type ColoredBucket = (typeof COLORED_BUCKETS)[number];
 
 export type PaletteColors = Record<ColoredBucket, string>;
@@ -15,14 +15,14 @@ export interface BucketMeta {
 }
 
 export const BUCKET_META: readonly BucketMeta[] = [
-  { suffix: 'cmt', paletteIndex: 0, label: 'Comment' },
-  { suffix: 'str', paletteIndex: 1, label: 'String' },
-  { suffix: 'kw', paletteIndex: 2, label: 'Keyword' },
-  { suffix: 'num', paletteIndex: 3, label: 'Number' },
-  { suffix: 'fn', paletteIndex: 4, label: 'Function' },
-  { suffix: 'type', paletteIndex: 5, label: 'Type' },
-  { suffix: 'op', paletteIndex: 6, label: 'Operator' },
-  { suffix: 'dec', paletteIndex: 7, label: 'Decorator' },
+  { suffix: "cmt", paletteIndex: 0, label: "Comment" },
+  { suffix: "str", paletteIndex: 1, label: "String" },
+  { suffix: "kw", paletteIndex: 2, label: "Keyword" },
+  { suffix: "num", paletteIndex: 3, label: "Number" },
+  { suffix: "fn", paletteIndex: 4, label: "Function" },
+  { suffix: "type", paletteIndex: 5, label: "Type" },
+  { suffix: "op", paletteIndex: 6, label: "Operator" },
+  { suffix: "dec", paletteIndex: 7, label: "Decorator" },
 ];
 
 export const BUCKET_PALETTE_INDEX: Readonly<Record<ColoredBucket, number>> = {
@@ -49,87 +49,87 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
   {
-    id: 'default',
-    name: 'GitHub Default',
-    darkBg: '#0d1117',
-    lightBg: '#ffffff',
-    darkFg: '#e6edf3',
-    lightFg: '#1f2328',
+    id: "default",
+    name: "GitHub Default",
+    darkBg: "#0d1117",
+    lightBg: "#ffffff",
+    darkFg: "#e6edf3",
+    lightFg: "#1f2328",
     dark: {
-      cmt: '#8b949e',
-      str: '#7ee787',
-      kw: '#ff7b72',
-      num: '#ffa657',
-      fn: '#79c0ff',
-      type: '#f2cc60',
-      op: '#72a8b8',
-      dec: '#d2a8ff',
+      cmt: "#8b949e",
+      str: "#7ee787",
+      kw: "#ff7b72",
+      num: "#ffa657",
+      fn: "#79c0ff",
+      type: "#f2cc60",
+      op: "#72a8b8",
+      dec: "#d2a8ff",
     },
     light: {
-      cmt: '#656d76',
-      str: '#116329',
-      kw: '#cf222e',
-      num: '#bc4c00',
-      fn: '#0550ae',
-      type: '#0e7490',
-      op: '#3b6475',
-      dec: '#8250df',
+      cmt: "#656d76",
+      str: "#116329",
+      kw: "#cf222e",
+      num: "#bc4c00",
+      fn: "#0550ae",
+      type: "#0e7490",
+      op: "#3b6475",
+      dec: "#8250df",
     },
   },
   {
-    id: 'github-high-contrast',
-    name: 'High Contrast',
-    darkBg: '#0a0c10',
-    lightBg: '#ffffff',
-    darkFg: '#f0f3f6',
-    lightFg: '#0e1116',
+    id: "github-high-contrast",
+    name: "High Contrast",
+    darkBg: "#0a0c10",
+    lightBg: "#ffffff",
+    darkFg: "#f0f3f6",
+    lightFg: "#0e1116",
     dark: {
-      cmt: '#9ea7b3',
-      str: '#7ae89b',
-      kw: '#ff9492',
-      num: '#ffb757',
-      fn: '#91cbff',
-      type: '#f5d76e',
-      op: '#88c0d0',
-      dec: '#dbb7ff',
+      cmt: "#9ea7b3",
+      str: "#7ae89b",
+      kw: "#ff9492",
+      num: "#ffb757",
+      fn: "#91cbff",
+      type: "#f5d76e",
+      op: "#88c0d0",
+      dec: "#dbb7ff",
     },
     light: {
-      cmt: '#525a65',
-      str: '#0a5321',
-      kw: '#a0111f',
-      num: '#8f3900',
-      fn: '#0349b4',
-      type: '#0b5c73',
-      op: '#2f5260',
-      dec: '#622cbc',
+      cmt: "#525a65",
+      str: "#0a5321",
+      kw: "#a0111f",
+      num: "#8f3900",
+      fn: "#0349b4",
+      type: "#0b5c73",
+      op: "#2f5260",
+      dec: "#622cbc",
     },
   },
   {
-    id: 'owl',
-    name: 'Night / Light Owl',
-    darkBg: '#011627',
-    lightBg: '#fbfbfb',
-    darkFg: '#d6deeb',
-    lightFg: '#403f53',
+    id: "owl",
+    name: "Night / Light Owl",
+    darkBg: "#011627",
+    lightBg: "#fbfbfb",
+    darkFg: "#d6deeb",
+    lightFg: "#403f53",
     dark: {
-      cmt: '#7b9999',
-      str: '#ecc48d',
-      kw: '#c792ea',
-      num: '#f78c6c',
-      fn: '#82aaff',
-      type: '#addb67',
-      op: '#7fdbca',
-      dec: '#ffcb8b',
+      cmt: "#7b9999",
+      str: "#ecc48d",
+      kw: "#c792ea",
+      num: "#f78c6c",
+      fn: "#82aaff",
+      type: "#addb67",
+      op: "#7fdbca",
+      dec: "#ffcb8b",
     },
     light: {
-      cmt: '#6b7575',
-      str: '#a54a00',
-      kw: '#8f299c',
-      num: '#aa0982',
-      fn: '#2a5db0',
-      type: '#136b4f',
-      op: '#0c6b78',
-      dec: '#8c5300',
+      cmt: "#6b7575",
+      str: "#a54a00",
+      kw: "#8f299c",
+      num: "#aa0982",
+      fn: "#2a5db0",
+      type: "#136b4f",
+      op: "#0c6b78",
+      dec: "#8c5300",
     },
   },
 ];
@@ -155,10 +155,10 @@ export interface PaletteContrastReport {
 
 export const WCAG_AA_NORMAL_TEXT = 4.5;
 
-export function getThemePreset(id = 'default'): ThemePreset {
+export function getThemePreset(id = "default"): ThemePreset {
   const found = THEME_PRESETS.find((t) => t.id === id);
   if (!found) {
-    const available = THEME_PRESETS.map((t) => t.id).join(', ');
+    const available = THEME_PRESETS.map((t) => t.id).join(", ");
     throw new Error(`Unknown theme preset "${id}". Available: ${available}`);
   }
   return found;
@@ -169,7 +169,7 @@ export function resolveThemePalettes(options: {
   darkOverrides?: Partial<PaletteColors>;
   lightOverrides?: Partial<PaletteColors>;
 }): { preset: ThemePreset; dark: PaletteColors; light: PaletteColors } {
-  const preset = getThemePreset(options.themeId ?? 'default');
+  const preset = getThemePreset(options.themeId ?? "default");
   const dark: PaletteColors = { ...preset.dark };
   const light: PaletteColors = { ...preset.light };
 
@@ -202,8 +202,8 @@ export function paletteToOrderedHex(palette: PaletteColors): string[] {
 export function evaluatePaletteContrast(
   dark: PaletteColors,
   light: PaletteColors,
-  darkBg = '#0d1117',
-  lightBg = '#ffffff',
+  darkBg = "#0d1117",
+  lightBg = "#ffffff",
 ): PaletteContrastReport {
   let minDarkRatio = Number.POSITIVE_INFINITY;
   let minLightRatio = Number.POSITIVE_INFINITY;

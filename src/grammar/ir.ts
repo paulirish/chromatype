@@ -1,27 +1,27 @@
-import type { ColrV0Entry } from '../colr-cpal.ts';
+import type { ColrV0Entry } from "../colr-cpal.ts";
 import type {
   ChainRuleSpec,
   GlyphSet,
   GsubFeatureSpec,
   GsubLookupSpec,
   GsubSpec,
-} from '../gsub-compiler.ts';
-import type { AddedGlyphMetric } from '../sfnt.ts';
-import { BUCKET_META } from './themes.ts';
-import type { ColoredBucket } from './themes.ts';
+} from "../gsub-compiler.ts";
+import type { AddedGlyphMetric } from "../sfnt.ts";
+import { BUCKET_META } from "./themes.ts";
+import type { ColoredBucket } from "./themes.ts";
 
 export const ASCII_START = 0x20;
 export const ASCII_PRINT_START = 0x21;
 export const ASCII_END = 0x7e;
 
-export const LEX_BUCKETS: ReadonlySet<ColoredBucket> = new Set(['cmt', 'str']);
+export const LEX_BUCKETS: ReadonlySet<ColoredBucket> = new Set(["cmt", "str"]);
 
-export const LEX_TRANSIENT_SUFFIXES = ['_lc', '_bc', '_dq', '_sq', '_bt', '_te'] as const;
+export const LEX_TRANSIENT_SUFFIXES = ["_lc", "_bc", "_dq", "_sq", "_bt", "_te"] as const;
 export type LexTransientSuffix = (typeof LEX_TRANSIENT_SUFFIXES)[number];
 
-export const BLOCK_COMMENT_OPEN_SUFFIX = '_bc_open';
-export const TEMPLATE_EXPR_OPEN_SUFFIX = '_te_open';
-export const HEX_TRANSIENT_SUFFIX = '_hex';
+export const BLOCK_COMMENT_OPEN_SUFFIX = "_bc_open";
+export const TEMPLATE_EXPR_OPEN_SUFFIX = "_te_open";
+export const HEX_TRANSIENT_SUFFIX = "_hex";
 
 /** Extra Unicode codepoint ranges carried through comment/string FSMs when monospace-matched. */
 export const LEX_EXTRA_RANGES: readonly (readonly [number, number])[] = [
@@ -31,13 +31,13 @@ export const LEX_EXTRA_RANGES: readonly (readonly [number, number])[] = [
   [0x2190, 0x2199], // Common Arrows
 ];
 
-export const HEX_CHARS = '0123456789abcdefABCDEFxX_';
-export const UPPER_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-export const LOWER_CHARS = 'abcdefghijklmnopqrstuvwxyz';
-export const DIGIT_CHARS = '0123456789';
+export const HEX_CHARS = "0123456789abcdefABCDEFxX_";
+export const UPPER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+export const LOWER_CHARS = "abcdefghijklmnopqrstuvwxyz";
+export const DIGIT_CHARS = "0123456789";
 export const IDENT_START_CHARS = `${UPPER_CHARS}${LOWER_CHARS}_$`;
 export const IDENT_CHARS = `${IDENT_START_CHARS}${DIGIT_CHARS}`;
-export const OPERATOR_CHARS = '=+-*/!?:|&<>%^~.,;()[]{}';
+export const OPERATOR_CHARS = "=+-*/!?:|&<>%^~.,;()[]{}";
 
 export interface GlyphAtlas {
   readonly baseNumGlyphs: number;
@@ -79,7 +79,7 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
     }
   }
   if (missing.length > 0) {
-    throw new Error(`Input font is missing required ASCII glyphs: ${missing.join(', ')}`);
+    throw new Error(`Input font is missing required ASCII glyphs: ${missing.join(", ")}`);
   }
 
   const spaceGid = asciiGids.get(ASCII_START) ?? 0;
@@ -157,10 +157,10 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
     }
   }
 
-  const asteriskGid = asciiGids.get('*'.charCodeAt(0)) ?? 0;
+  const asteriskGid = asciiGids.get("*".charCodeAt(0)) ?? 0;
   allocateVariant(asteriskGid, BLOCK_COMMENT_OPEN_SUFFIX);
 
-  const braceLeftGid = asciiGids.get('{'.charCodeAt(0)) ?? 0;
+  const braceLeftGid = asciiGids.get("{".charCodeAt(0)) ?? 0;
   allocateVariant(braceLeftGid, TEMPLATE_EXPR_OPEN_SUFFIX);
 
   for (const ch of HEX_CHARS) {
@@ -213,53 +213,117 @@ export function createGlyphAtlas(options: CreateGlyphAtlasOptions): GlyphAtlas {
 
 export function buildSharedHelperLookups(atlas: GlyphAtlas): GsubLookupSpec[] {
   const lexAll = atlas.lexAllGids;
-  const lexCmtNorm = lexAll.map((gid) => (gid === 0 ? 0 : atlas.variantGid(gid, 'cmt')));
-  const lexStrNorm = lexAll.map((gid) => (gid === 0 ? 0 : atlas.variantGid(gid, 'str')));
+  const lexCmtNorm = lexAll.map((gid) => (gid === 0 ? 0 : atlas.variantGid(gid, "cmt")));
+  const lexStrNorm = lexAll.map((gid) => (gid === 0 ? 0 : atlas.variantGid(gid, "str")));
   const zip = (from: readonly number[], to: readonly number[]): [number, number][] =>
     from.map((g, i) => [g, to[i] ?? g]);
 
   const ident = atlas.charsGids(IDENT_CHARS);
   const hexBase = atlas.charsGids(HEX_CHARS);
-  const atGid = atlas.charGid('@');
+  const atGid = atlas.charGid("@");
   const decBase = [atGid, ...ident];
-  const decIdent = [atlas.variantGid(atGid, 'dec'), ...atlas.charsGids(IDENT_CHARS, 'dec')];
+  const decIdent = [atlas.variantGid(atGid, "dec"), ...atlas.charsGids(IDENT_CHARS, "dec")];
   const opBase = atlas.charsGids(OPERATOR_CHARS);
-  const opColor = atlas.charsGids(OPERATOR_CHARS, 'op');
+  const opColor = atlas.charsGids(OPERATOR_CHARS, "op");
 
   return [
-    { kind: 'single', name: 'to_lc', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_lc'))) },
-    { kind: 'single', name: 'to_bc', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_bc'))) },
     {
-      kind: 'single',
-      name: 'to_bc_open',
-      pairs: [[atlas.charGid('*'), atlas.charVariant('*', BLOCK_COMMENT_OPEN_SUFFIX)]],
+      kind: "single",
+      name: "to_lc",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_lc")),
+      ),
     },
-    { kind: 'single', name: 'to_dq', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_dq'))) },
-    { kind: 'single', name: 'to_sq', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_sq'))) },
-    { kind: 'single', name: 'to_bt', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_bt'))) },
-    { kind: 'single', name: 'to_te', pairs: zip(lexAll, lexAll.map((g) => atlas.variantGid(g, '_te'))) },
     {
-      kind: 'single',
-      name: 'to_te_open',
-      pairs: [[atlas.charGid('{'), atlas.charVariant('{', TEMPLATE_EXPR_OPEN_SUFFIX)]],
+      kind: "single",
+      name: "to_bc",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_bc")),
+      ),
     },
-    { kind: 'single', name: 'to_cmt', pairs: zip(lexAll, lexCmtNorm) },
-    { kind: 'single', name: 'to_str', pairs: zip(lexAll, lexStrNorm) },
     {
-      kind: 'single',
-      name: 'to_hex',
+      kind: "single",
+      name: "to_bc_open",
+      pairs: [[atlas.charGid("*"), atlas.charVariant("*", BLOCK_COMMENT_OPEN_SUFFIX)]],
+    },
+    {
+      kind: "single",
+      name: "to_dq",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_dq")),
+      ),
+    },
+    {
+      kind: "single",
+      name: "to_sq",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_sq")),
+      ),
+    },
+    {
+      kind: "single",
+      name: "to_bt",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_bt")),
+      ),
+    },
+    {
+      kind: "single",
+      name: "to_te",
+      pairs: zip(
+        lexAll,
+        lexAll.map((g) => atlas.variantGid(g, "_te")),
+      ),
+    },
+    {
+      kind: "single",
+      name: "to_te_open",
+      pairs: [[atlas.charGid("{"), atlas.charVariant("{", TEMPLATE_EXPR_OPEN_SUFFIX)]],
+    },
+    { kind: "single", name: "to_cmt", pairs: zip(lexAll, lexCmtNorm) },
+    { kind: "single", name: "to_str", pairs: zip(lexAll, lexStrNorm) },
+    {
+      kind: "single",
+      name: "to_hex",
       pairs: zip(hexBase, atlas.charsGids(HEX_CHARS, HEX_TRANSIENT_SUFFIX)),
     },
-    { kind: 'single', name: 'to_kw', pairs: zip(ident, atlas.charsGids(IDENT_CHARS, 'kw')) },
+    { kind: "single", name: "to_kw", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "kw")) },
     {
-      kind: 'single',
-      name: 'to_num',
-      pairs: zip(atlas.allPrintGids, atlas.allPrintGids.map((g) => atlas.variantGid(g, 'num'))),
+      kind: "single",
+      name: "to_num",
+      pairs: zip(
+        atlas.allPrintGids,
+        atlas.allPrintGids.map((g) => atlas.variantGid(g, "num")),
+      ),
     },
-    { kind: 'single', name: 'to_fn', pairs: zip(ident, atlas.charsGids(IDENT_CHARS, 'fn')) },
-    { kind: 'single', name: 'to_type', pairs: zip(ident, atlas.charsGids(IDENT_CHARS, 'type')) },
-    { kind: 'single', name: 'to_dec', pairs: zip(decBase, decIdent) },
-    { kind: 'single', name: 'to_op', pairs: zip(opBase, opColor) },
+    { kind: "single", name: "to_fn", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "fn")) },
+    { kind: "single", name: "to_type", pairs: zip(ident, atlas.charsGids(IDENT_CHARS, "type")) },
+    { kind: "single", name: "to_dec", pairs: zip(decBase, decIdent) },
+    { kind: "single", name: "to_op", pairs: zip(opBase, opColor) },
+    // Identity (delta=0) lookup used solely to trigger HarfBuzz UNSAFE_TO_BREAK across adjacent
+    // identifier glyphs so browsers reshape whole words incrementally during live <textarea> typing.
+    { kind: "single", name: "noop_ident", pairs: zip(ident, ident) },
+    {
+      kind: "chain",
+      name: "mark_ident_unsafe",
+      rules: [
+        {
+          backtrack: [ident],
+          input: [ident],
+          actions: [{ sequenceIndex: 0, lookupName: "noop_ident" }],
+        },
+        {
+          backtrack: [[atlas.charGid(".")]],
+          input: [ident],
+          actions: [{ sequenceIndex: 0, lookupName: "noop_ident" }],
+        },
+      ],
+    },
   ];
 }
 
@@ -300,17 +364,17 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
     byLen.set(word.length, group);
   }
 
-  const period: GlyphSet = [atlas.charGid('.')];
-  const question: GlyphSet = [atlas.charGid('?')];
-  const parenLeft = atlas.charGid('(');
-  const parenRight = atlas.charGid(')');
-  const bracketRight = atlas.charGid(']');
-  const braceRight = atlas.charGid('}');
-  const colon = atlas.charGid(':');
-  const semicolon = atlas.charGid(';');
-  const comma = atlas.charGid(',');
-  const space: GlyphSet = [atlas.charGid(' ')];
-  const equal = atlas.charGid('=');
+  const period: GlyphSet = [atlas.charGid(".")];
+  const question: GlyphSet = [atlas.charGid("?")];
+  const parenLeft = atlas.charGid("(");
+  const parenRight = atlas.charGid(")");
+  const bracketRight = atlas.charGid("]");
+  const braceRight = atlas.charGid("}");
+  const colon = atlas.charGid(":");
+  const semicolon = atlas.charGid(";");
+  const comma = atlas.charGid(",");
+  const space: GlyphSet = [atlas.charGid(" ")];
+  const equal = atlas.charGid("=");
 
   const lookups: GsubLookupSpec[] = [];
   const lookupNames: string[] = [];
@@ -336,7 +400,7 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
         rules.push({ input, lookahead: [[parenLeft, colon]], actions: [] });
       }
       if (isContextual) {
-        rules.push({ input, lookahead: [[atlas.charGid('.'), equal]], actions: [] });
+        rules.push({ input, lookahead: [[atlas.charGid("."), equal]], actions: [] });
         rules.push({ input, lookahead: [question, period], actions: [] });
         rules.push({ input, lookahead: [space, [equal]], actions: [] });
       }
@@ -355,7 +419,7 @@ export function buildWordLengthLookups(options: WordLengthLookupOptions): {
       });
     }
 
-    lookups.push({ kind: 'chain', name, rules });
+    lookups.push({ kind: "chain", name, rules });
     lookupNames.push(name);
   }
 
@@ -381,10 +445,12 @@ export function compileLanguagesToGsubSpec(
   languages: readonly LanguageGrammar[],
 ): { spec: GsubSpec; bindings: LanguageFeatureBinding[] } {
   if (languages.length === 0) {
-    throw new Error('At least one language grammar must be selected');
+    throw new Error("At least one language grammar must be selected");
   }
   if (languages.length > 21) {
-    throw new RangeError(`Maximum 21 languages supported (calt + ss01..ss20), got ${languages.length}`);
+    throw new RangeError(
+      `Maximum 21 languages supported (calt + ss01..ss20), got ${languages.length}`,
+    );
   }
 
   const lookups: GsubLookupSpec[] = [...buildSharedHelperLookups(atlas)];
@@ -396,7 +462,7 @@ export function compileLanguagesToGsubSpec(
     if (!lang) {
       continue;
     }
-    const featureTag = i === 0 ? 'calt' : `ss${String(i).padStart(2, '0')}`;
+    const featureTag = i === 0 ? "calt" : `ss${String(i).padStart(2, "0")}`;
     const built = lang.buildLookups(atlas);
     lookups.push(...built.lookups);
     features.push({ tag: featureTag, lookupNames: built.featureLookups });

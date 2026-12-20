@@ -1,5 +1,5 @@
-import ts from 'typescript';
-import type { ColorBucket } from './shaper.ts';
+import ts from "typescript";
+import type { ColorBucket } from "./shaper.ts";
 
 export interface OracleToken {
   text: string;
@@ -108,7 +108,7 @@ const LITERAL_NUM_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.UndefinedKeyword,
 ]);
 
-const LITERAL_NUM_IDENTIFIERS: ReadonlySet<string> = new Set(['undefined', 'NaN', 'Infinity']);
+const LITERAL_NUM_IDENTIFIERS: ReadonlySet<string> = new Set(["undefined", "NaN", "Infinity"]);
 
 const CONTEXTUAL_KEYWORD_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.AsyncKeyword,
@@ -179,8 +179,7 @@ function isWhitespaceKind(kind: ts.SyntaxKind): boolean {
 
 function isCommentKind(kind: ts.SyntaxKind): boolean {
   return (
-    kind === ts.SyntaxKind.SingleLineCommentTrivia ||
-    kind === ts.SyntaxKind.MultiLineCommentTrivia
+    kind === ts.SyntaxKind.SingleLineCommentTrivia || kind === ts.SyntaxKind.MultiLineCommentTrivia
   );
 }
 
@@ -196,7 +195,12 @@ function isMemberAccessOp(kind: ts.SyntaxKind | undefined): boolean {
 }
 
 function scanRawTokens(line: string): RawToken[] {
-  const scanner = ts.createScanner(ts.ScriptTarget.ESNext, false, ts.LanguageVariant.Standard, line);
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.ESNext,
+    false,
+    ts.LanguageVariant.Standard,
+    line,
+  );
   const tokens: RawToken[] = [];
   const templateBraceDepths: number[] = [];
   let braceDepth = 0;
@@ -285,7 +289,10 @@ function isFollowedByCallParen(tokens: readonly RawToken[], index: number): bool
       if (depth === 0) {
         return findNextNonWhitespace(tokens, i)?.kind === ts.SyntaxKind.OpenParenToken;
       }
-    } else if (tok.kind === ts.SyntaxKind.SemicolonToken || tok.kind === ts.SyntaxKind.OpenBraceToken) {
+    } else if (
+      tok.kind === ts.SyntaxKind.SemicolonToken ||
+      tok.kind === ts.SyntaxKind.OpenBraceToken
+    ) {
       return false;
     }
   }
@@ -300,29 +307,29 @@ function classifyIdentifierLike(
 ): ColorBucket {
   const tok = tokens[index];
   if (!tok) {
-    return 'plain';
+    return "plain";
   }
   if (prev?.kind === ts.SyntaxKind.AtToken) {
-    return 'dec';
+    return "dec";
   }
   const afterDot = isMemberAccessOp(prev?.kind);
   if (!afterDot && LITERAL_NUM_IDENTIFIERS.has(tok.text)) {
-    return 'num';
+    return "num";
   }
   if (PASCAL_CASE_RE.test(tok.text)) {
-    return 'type';
+    return "type";
   }
   if (
     !afterDot &&
     SINGLE_UPPER_RE.test(tok.text) &&
     ((prev && TYPE_PREFIX_KINDS.has(prev.kind)) || next?.kind === ts.SyntaxKind.GreaterThanToken)
   ) {
-    return 'type';
+    return "type";
   }
   if (isFollowedByCallParen(tokens, index)) {
-    return 'fn';
+    return "fn";
   }
-  return 'plain';
+  return "plain";
 }
 
 const VAR_DECL_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
@@ -340,13 +347,19 @@ function isObjectPropertyKey(
   if (next?.kind !== ts.SyntaxKind.ColonToken) {
     return false;
   }
-  if (tok.kind === ts.SyntaxKind.DefaultKeyword && tokens.some((t) => t.kind === ts.SyntaxKind.SwitchKeyword)) {
+  if (
+    tok.kind === ts.SyntaxKind.DefaultKeyword &&
+    tokens.some((t) => t.kind === ts.SyntaxKind.SwitchKeyword)
+  ) {
     return false;
   }
   return prev?.kind === ts.SyntaxKind.OpenBraceToken || prev?.kind === ts.SyntaxKind.CommaToken;
 }
 
-function isContextualIdentifierUse(prev: RawToken | undefined, next: RawToken | undefined): boolean {
+function isContextualIdentifierUse(
+  prev: RawToken | undefined,
+  next: RawToken | undefined,
+): boolean {
   if (isMemberAccessOp(next?.kind)) {
     return true;
   }
@@ -370,10 +383,10 @@ function classifyToken(
 ): ColorBucket {
   const tok = tokens[index];
   if (!tok || isWhitespaceKind(tok.kind)) {
-    return 'plain';
+    return "plain";
   }
   if (isCommentKind(tok.kind)) {
-    return 'cmt';
+    return "cmt";
   }
   if (
     tok.kind === ts.SyntaxKind.StringLiteral ||
@@ -383,36 +396,38 @@ function classifyToken(
     tok.kind === ts.SyntaxKind.TemplateTail ||
     tok.kind === ts.SyntaxKind.RegularExpressionLiteral
   ) {
-    return 'str';
+    return "str";
   }
   if (tok.kind === ts.SyntaxKind.AtToken) {
     return next && (next.kind === ts.SyntaxKind.Identifier || KEYWORD_KINDS.has(next.kind))
-      ? 'dec'
-      : 'op';
+      ? "dec"
+      : "op";
   }
   if (LITERAL_NUM_KINDS.has(tok.kind)) {
-    return isMemberAccessOp(prev?.kind) ? classifyIdentifierLike(tokens, index, prev, next) : 'num';
+    return isMemberAccessOp(prev?.kind) ? classifyIdentifierLike(tokens, index, prev, next) : "num";
   }
   if (DEC_KEYWORD_KINDS.has(tok.kind)) {
-    return isMemberAccessOp(prev?.kind) ? classifyIdentifierLike(tokens, index, prev, next) : 'dec';
+    return isMemberAccessOp(prev?.kind) ? classifyIdentifierLike(tokens, index, prev, next) : "dec";
   }
   if (PRIMITIVE_TYPE_KINDS.has(tok.kind)) {
-    return isMemberAccessOp(prev?.kind) ? classifyIdentifierLike(tokens, index, prev, next) : 'type';
+    return isMemberAccessOp(prev?.kind)
+      ? classifyIdentifierLike(tokens, index, prev, next)
+      : "type";
   }
   if (KEYWORD_KINDS.has(tok.kind)) {
     if (isMemberAccessOp(prev?.kind)) {
       return classifyIdentifierLike(tokens, index, prev, next);
     }
     if (isObjectPropertyKey(tokens, tok, prev, next)) {
-      return 'plain';
+      return "plain";
     }
     if (CONTEXTUAL_KEYWORD_KINDS.has(tok.kind) && isContextualIdentifierUse(prev, next)) {
-      return 'plain';
+      return "plain";
     }
-    return 'kw';
+    return "kw";
   }
   if (isPunctuationKind(tok.kind)) {
-    return 'op';
+    return "op";
   }
   if (
     tok.kind === ts.SyntaxKind.Identifier ||
@@ -421,7 +436,7 @@ function classifyToken(
   ) {
     return classifyIdentifierLike(tokens, index, prev, next);
   }
-  return 'plain';
+  return "plain";
 }
 
 export function tokenizeLine(line: string): OracleToken[] {
@@ -455,7 +470,7 @@ export function classifyLine(line: string): OracleChar[] {
   for (const token of tokens) {
     for (let i = token.start; i < token.end; i += 1) {
       chars.push({
-        char: line[i] ?? '',
+        char: line[i] ?? "",
         index: i,
         bucket: token.bucket,
       });

@@ -1,4 +1,4 @@
-import wawoff2 from 'wawoff2';
+import wawoff2 from "wawoff2";
 
 export const WOFF2_SIGNATURE = 0x774f4632; // 'wOF2'
 
