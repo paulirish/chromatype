@@ -222,7 +222,7 @@ const state: AppState = {
   themeId: "default",
   hoveredThemeId: null,
   viewMode: "dark",
-  chromePolarity: "dark",
+  chromePolarity: "light",
   syntaxEnabled: true,
   fontSize: 14,
   activeSampleId: "ts-generics",

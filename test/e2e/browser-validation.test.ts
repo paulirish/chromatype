@@ -399,8 +399,8 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       );
       assert.ok(buildMs < 500, `Demo compile took ${buildMs}ms (expected < 500ms)`);
 
-      // Verify clean UI invariants: Dark default, compile timing, X-ray toggle, More? popover, zero Keynote focus
-      assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      // Verify clean UI invariants: Light chrome + Dark editor default, compile timing, X-ray toggle, More? popover, zero Keynote focus
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
       assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "dark");
       const compileText = (await page.locator("#compile-indicator").textContent()) ?? "";
       assert.match(compileText, /Built in \d+ ms/);
@@ -425,7 +425,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       // Verify Light / Dark specimen toggle works cleanly without changing page chrome
       await page.locator("#view-light-btn").click();
       assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "light");
-      assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
       await page.locator("#view-dark-btn").click();
       assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "dark");
 
