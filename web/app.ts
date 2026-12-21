@@ -89,17 +89,15 @@ const SAMPLES: readonly CodeSample[] = [
     label: "TypeScript",
     languageId: "typescript",
     code: [
-      'import type { Readable } from "node:stream";',
-      '/* Inline comment with "str" and 42 */',
-      '@Injectable("http-client")',
+      'import type { Readable } from "node:stream"; // OpenType COLR + calt — zero runtime JS',
+      '@Injectable("http-client") /* Inline comment with "str" and 42 */',
       "export class ApiClient<T extends object> {",
-      '  private readonly base = "https://api.example.com";',
-      "  async fetchUser(id: number, flags = 0x1F) {",
-      "    const max = 1_000, ratio = 3.14, ok = true;",
-      "    const url = `${this.base}/users/${id}`;",
+      '  private readonly base = "https://api.example.com/v2";',
+      "  async fetchUser(id: number, flags = 0x1F, retries = 3): Promise<T> {",
+      "    const max = 1_000, ratio = 3.14, ok = true, url = `${this.base}/users/${id}`;",
       "    if (id <= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');",
-      "    const res = await fetch(url);",
-      "    return (await res.json()) as Promise<T>;",
+      '    const res = await fetch(url, { headers: { accept: "application/json" } });',
+      "    return (await res.json()) as T;",
       "  }",
       "}",
     ].join("\n"),
@@ -223,8 +221,8 @@ const state: AppState = {
   activePreviewLang: "typescript",
   themeId: "default",
   hoveredThemeId: null,
-  viewMode: "light",
-  chromePolarity: "light",
+  viewMode: "dark",
+  chromePolarity: "dark",
   syntaxEnabled: true,
   fontSize: 14,
   activeSampleId: "ts-generics",
@@ -822,11 +820,8 @@ function renderEmbedCss(): void {
     "",
     ":root {",
     "  color-scheme: light dark;",
-    "  --code-palette: light;",
-    "",
-    "  @media (prefers-color-scheme: dark) {",
-    "    --code-palette: dark;",
-    "  }",
+    "  --code-palette: dark;",
+    "  @media (prefers-color-scheme: light) { --code-palette: light; }",
     "}",
     "",
     "pre, code, textarea {",
@@ -845,7 +840,7 @@ function renderEmbedCss(): void {
         return;
       }
       const tag = featureTagForLanguageIndex(idx);
-      lines.push(`code.lang-${langId} {`, `  font-feature-settings: "calt" 0, "${tag}" 1;`, "}");
+      lines.push(`code.lang-${langId} { font-feature-settings: "calt" 0, "${tag}" 1; }`);
     });
   }
 

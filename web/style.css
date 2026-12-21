@@ -996,8 +996,8 @@
   .specimen-editor {
     display: block;
     inline-size: 100%;
-    min-block-size: 328px;
-    padding: 0.95rem 1.25rem 1.1rem;
+    min-block-size: 274px;
+    padding: 0.9rem 1.25rem 1rem;
     border: 0;
     outline: none;
     resize: none;
@@ -1325,13 +1325,17 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.1rem;
+    inline-size: 22rem;
+    max-inline-size: calc(100vw - 5rem);
     padding: 0.42rem 0.85rem;
     text-align: start;
   }
 
   .dl-cta-row-primary {
-    display: inline-flex;
+    inline-size: 100%;
+    display: flex;
     align-items: baseline;
+    justify-content: space-between;
     gap: 0.5rem;
     font-size: 12.5px;
     font-weight: 600;
@@ -1344,6 +1348,7 @@
     font-weight: 400;
     font-variant-numeric: tabular-nums;
     opacity: 0.78;
+    white-space: nowrap;
   }
 
   .dl-size-meta:empty {
@@ -1351,11 +1356,15 @@
   }
 
   .dl-cta-row-family {
+    inline-size: 100%;
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 400;
     line-height: 1.25;
     opacity: 0.76;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .split-btn-caret {
