@@ -12,7 +12,6 @@ interface FontPreset {
   readonly fileName: string;
   readonly url: string;
   readonly defaultFamily: string;
-  readonly baselineWoff2Bytes: number;
 }
 
 interface CodeSample {
@@ -33,50 +32,44 @@ const FONT_PRESETS: readonly FontPreset[] = [
   {
     id: "inconsolata",
     label: "Inconsolata",
-    fileName: "Inconsolata-Variable.ttf",
-    url: "./fonts/Inconsolata-Variable.ttf",
+    fileName: "Inconsolata-Variable.woff2",
+    url: "./fonts/Inconsolata-Variable.woff2",
     defaultFamily: "Inconsolata Chroma",
-    baselineWoff2Bytes: 151_708,
   },
   {
     id: "fira-code",
     label: "Fira Code",
-    fileName: "FiraCode-Variable.ttf",
-    url: "./fonts/FiraCode-Variable.ttf",
+    fileName: "FiraCode-Variable.woff2",
+    url: "./fonts/FiraCode-Variable.woff2",
     defaultFamily: "Fira Code Chroma",
-    baselineWoff2Bytes: 106_344,
   },
   {
     id: "source-code-pro",
     label: "Source Code Pro",
-    fileName: "SourceCodePro-Variable.ttf",
-    url: "./fonts/SourceCodePro-Variable.ttf",
+    fileName: "SourceCodePro-Variable.woff2",
+    url: "./fonts/SourceCodePro-Variable.woff2",
     defaultFamily: "Source Code Pro Chroma",
-    baselineWoff2Bytes: 89_652,
   },
   {
     id: "jetbrains-mono",
     label: "JetBrains Mono",
-    fileName: "JetBrainsMono-Regular.ttf",
-    url: "./fonts/JetBrainsMono-Regular.ttf",
+    fileName: "JetBrainsMono-Regular.woff2",
+    url: "./fonts/JetBrainsMono-Regular.woff2",
     defaultFamily: "JetBrains Mono Chroma",
-    baselineWoff2Bytes: 92_396,
   },
   {
     id: "ibm-plex-mono",
     label: "IBM Plex Mono",
-    fileName: "IBMPlexMono-Regular.ttf",
-    url: "./fonts/IBMPlexMono-Regular.ttf",
+    fileName: "IBMPlexMono-Regular.woff2",
+    url: "./fonts/IBMPlexMono-Regular.woff2",
     defaultFamily: "IBM Plex Mono Chroma",
-    baselineWoff2Bytes: 39_244,
   },
   {
     id: "roboto-mono",
     label: "Roboto Mono",
-    fileName: "RobotoMono-Variable.ttf",
-    url: "./fonts/RobotoMono-Variable.ttf",
+    fileName: "RobotoMono-Variable.woff2",
+    url: "./fonts/RobotoMono-Variable.woff2",
     defaultFamily: "Roboto Mono Chroma",
-    baselineWoff2Bytes: 105_240,
   },
 ];
 
@@ -140,7 +133,6 @@ interface AppState {
   uiCssRequestId: number;
   uiCssFontKey: string | null;
   fontSwapCounter: number;
-  idlePreloadScheduled: boolean;
 }
 
 function getEl<T extends HTMLElement>(id: string, ctor: abstract new () => T): T {
@@ -200,8 +192,8 @@ document.head.append(hoverPaletteStyle);
 
 const state: AppState = {
   activePresetId: FONT_PRESETS[0]?.id ?? "inconsolata",
-  activeFileName: FONT_PRESETS[0]?.fileName ?? "Inconsolata-Variable.ttf",
-  activeFormat: "ttf",
+  activeFileName: FONT_PRESETS[0]?.fileName ?? "Inconsolata-Variable.woff2",
+  activeFormat: "woff2",
   activeIsProportionalOverride: false,
   pendingProportionalFile: null,
   familyName: FONT_PRESETS[0]?.defaultFamily ?? "Inconsolata Chroma",
@@ -223,7 +215,7 @@ const state: AppState = {
   lastTtf: null,
   lastWoff2: null,
   lastWoff2CompressMs: null,
-  baselineWoff2Bytes: FONT_PRESETS[0]?.baselineWoff2Bytes ?? null,
+  baselineWoff2Bytes: null,
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
@@ -231,11 +223,9 @@ const state: AppState = {
   uiCssRequestId: 0,
   uiCssFontKey: null,
   fontSwapCounter: 0,
-  idlePreloadScheduled: false,
 };
 
 const presetFontCache = new Map<string, ArrayBuffer>();
-const loadedLabelFonts = new Set<string>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
 let compileFlashTimer: number | null = null;
@@ -279,70 +269,6 @@ function featureTagTooltip(tag: string): string {
     return 'OpenType "calt" (Contextual Alternates) — default language, active automatically when this font is used.';
   }
   return `OpenType "${tag}" (Stylistic Set) — packed in the same font. Activate in CSS with font-feature-settings: "calt" 0, "${tag}" 1.`;
-}
-
-function labelFontFamily(presetId: string): string {
-  return `ChromaTypeLabel_${presetId}`;
-}
-
-async function registerPresetLabelFont(presetId: string, bytes: ArrayBuffer): Promise<void> {
-  if (loadedLabelFonts.has(presetId)) {
-    return;
-  }
-  loadedLabelFonts.add(presetId);
-  try {
-    const face = new FontFace(labelFontFamily(presetId), bytes.slice(0));
-    await face.load();
-    document.fonts.add(face);
-    const btn = dom.fontPresetGrid.querySelector<HTMLButtonElement>(
-      `[data-font-preset="${presetId}"]`,
-    );
-    if (btn) {
-      btn.style.fontFamily = `"${labelFontFamily(presetId)}", var(--font-mono)`;
-    }
-  } catch {
-    loadedLabelFonts.delete(presetId);
-  }
-}
-
-function scheduleIdlePresetPreload(): void {
-  if (state.idlePreloadScheduled) {
-    return;
-  }
-  state.idlePreloadScheduled = true;
-
-  const runPreload = async (): Promise<void> => {
-    for (const preset of FONT_PRESETS) {
-      if (presetFontCache.has(preset.id)) {
-        const cached = presetFontCache.get(preset.id);
-        if (cached) {
-          await registerPresetLabelFont(preset.id, cached);
-        }
-        continue;
-      }
-      try {
-        const response = await fetch(preset.url);
-        if (!response.ok) {
-          continue;
-        }
-        const bytes = await response.arrayBuffer();
-        presetFontCache.set(preset.id, bytes);
-        await registerPresetLabelFont(preset.id, bytes);
-      } catch {
-        // Non-fatal: preset will still fetch on click
-      }
-    }
-  };
-
-  if (typeof globalThis.requestIdleCallback === "function") {
-    globalThis.requestIdleCallback(() => {
-      void runPreload();
-    });
-  } else {
-    globalThis.setTimeout(() => {
-      void runPreload();
-    }, 450);
-  }
 }
 
 function isCompilePending(): boolean {
@@ -449,9 +375,6 @@ function renderFontPresets(loadingPresetId: string | null = null): void {
     btn.setAttribute("aria-pressed", String(state.activePresetId === preset.id));
     if (loadingPresetId === preset.id) {
       btn.dataset.loading = "true";
-    }
-    if (loadedLabelFonts.has(preset.id)) {
-      btn.style.fontFamily = `"${labelFontFamily(preset.id)}", var(--font-mono)`;
     }
     btn.textContent = preset.label;
     btn.addEventListener("click", () => {
@@ -982,7 +905,6 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
     }
   }
 
-  void registerPresetLabelFont(preset.id, cached);
   state.activePresetId = preset.id;
   state.activeIsProportionalOverride = false;
   state.familyName = preset.defaultFamily;
@@ -992,7 +914,6 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
   loadFontBuffer(preset.fileName, cached, {
     presetId: preset.id,
     defaultFamily: preset.defaultFamily,
-    baselineWoff2Bytes: preset.baselineWoff2Bytes,
   });
 }
 
@@ -1137,7 +1058,6 @@ async function applyCompiledResult(
 
   renderSizeSummary();
   renderEmbedCss();
-  scheduleIdlePresetPreload();
 
   if (state.pendingTtfAfterCompile) {
     state.pendingTtfAfterCompile = false;
