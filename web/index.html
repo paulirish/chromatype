@@ -281,28 +281,49 @@
           </div>
         </section>
 
-        <section class="info-card info-card-compat" aria-labelledby="heading-compat">
+        <section class="info-card info-card-compat" aria-labelledby="heading-how">
           <div class="info-card-header">
-            <h2 id="heading-compat" class="info-card-title">Where it works</h2>
+            <h2 id="heading-how" class="info-card-title">How it works</h2>
           </div>
           <div class="compat-body">
-            <table class="compat-table">
-              <tbody>
-                <tr>
-                  <th scope="row">Web browsers</th>
-                  <td class="compat-yes">Full</td>
-                  <td class="compat-note">
-                    Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
-                    <code>font-palette</code>)
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Terminals / IDEs</th>
-                  <td class="compat-no">Not ideal</td>
-                  <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
-                </tr>
-              </tbody>
-            </table>
+            <ul class="how-list">
+              <li>
+                <strong><code>COLR</code> v0 + <code>CPAL</code> v1</strong> — adds zero-contour
+                color glyph variants that reuse your font’s original outlines with paired Dark &amp;
+                Light palettes.
+              </li>
+              <li>
+                <strong><code>GSUB</code> (<code>calt</code> / <code>ss01+</code>)</strong> —
+                contextual substitution rules run a finite-state lexer inside the browser’s text
+                shaper on every keystroke.
+              </li>
+              <li>
+                <strong>Limits</strong> — evaluated line-by-line (multi-line comments/templates
+                reset at newlines); TrueType (<code>.ttf</code>/<code>.woff2</code>) outlines only.
+              </li>
+            </ul>
+
+            <div class="compat-subsection">
+              <h3 id="heading-compat" class="compat-subheading">Where it works</h3>
+              <table class="compat-table" aria-labelledby="heading-compat">
+                <tbody>
+                  <tr>
+                    <th scope="row">Web browsers</th>
+                    <td class="compat-yes">Full</td>
+                    <td class="compat-note">
+                      Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
+                      <code>font-palette</code>)
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Terminals / IDEs</th>
+                    <td class="compat-no">Not ideal</td>
+                    <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
             <div class="compat-privacy">
               100% local in your browser — your fonts never leave this device.
             </div>
