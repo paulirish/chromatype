@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='5' width='4' height='14' rx='2' fill='%23ff7b72'/%3E%3Crect x='10' y='7' width='4' height='10' rx='2' fill='%233fb950'/%3E%3Crect x='17' y='3' width='4' height='18' rx='2' fill='%2358a6ff'/%3E%3C/svg%3E"
@@ -26,15 +26,6 @@
           >
         </div>
         <div class="header-links">
-          <button
-            id="chrome-theme-btn"
-            type="button"
-            class="header-icon-btn"
-            aria-label="Switch page appearance"
-            title="Switch page chrome between light and dark"
-          >
-            ◐
-          </button>
           <a
             class="header-link"
             href="https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/"
@@ -126,19 +117,12 @@
         <!-- Row 3: Languages (Single row, shopping-cart + attached to each pill) -->
         <div class="deck-row deck-row-langs">
           <span id="heading-languages" class="deck-label">Languages</span>
-          <div class="lang-row-wrap">
-            <div
-              id="language-grid"
-              class="lang-row"
-              role="group"
-              aria-labelledby="heading-languages"
-            ></div>
-            <span
-              id="lang-pack-summary"
-              class="lang-pack-summary"
-              title="Click a language to switch, or click + to pack multiple languages into one font (primary uses calt, extras use OpenType ss01–ss06)"
-            ></span>
-          </div>
+          <div
+            id="language-grid"
+            class="lang-row"
+            role="group"
+            aria-labelledby="heading-languages"
+          ></div>
         </div>
 
         <!-- Inline Dropzone Alerts (hidden unless error/proportional warning) -->
@@ -170,7 +154,9 @@
       >
         <div class="stage-toolbar">
           <div class="toolbar-left">
-            <span id="stage-lang-readout" class="stage-lang-readout"></span>
+            <span id="editable-hint" class="specimen-claim">
+              &lt;textarea&gt; — 0 JS, 0 DOM spans. Type to test.
+            </span>
             <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
               Reset
             </button>
@@ -207,39 +193,10 @@
                 Dark
               </button>
             </div>
-
-            <div class="size-stepper" role="group" aria-label="Preview font size">
-              <button
-                id="size-dec-btn"
-                type="button"
-                class="stepper-btn"
-                aria-label="Decrease font size"
-              >
-                −
-              </button>
-              <span id="size-readout" class="stepper-value">14px</span>
-              <button
-                id="size-inc-btn"
-                type="button"
-                class="stepper-btn"
-                aria-label="Increase font size"
-              >
-                +
-              </button>
-            </div>
           </div>
         </div>
 
         <div id="specimen-shell" class="specimen-shell" data-view="dark" data-hover-theme="false">
-          <div class="specimen-meta-bar">
-            <span id="editable-hint" class="specimen-claim">
-              &lt;textarea&gt; — plain text, 0 JS, 0 DOM spans. Type to test.
-            </span>
-            <span id="specimen-palette-readout" class="specimen-palette-readout">
-              font-palette: dark
-            </span>
-          </div>
-
           <textarea
             id="editor"
             class="specimen-editor"
@@ -315,7 +272,7 @@
           <div class="info-card-header">
             <div class="info-card-heading-group">
               <h2 id="heading-css" class="info-card-title">Use in CSS</h2>
-              <span class="dogfood-badge">Highlighted by ChromaType · 0 JS</span>
+              <span class="dogfood-badge">Highlighted by ChromaType</span>
             </div>
             <button id="copy-css-btn" type="button" class="btn btn-secondary btn-xs">Copy</button>
           </div>
@@ -327,33 +284,25 @@
         <section class="info-card info-card-compat" aria-labelledby="heading-compat">
           <div class="info-card-header">
             <h2 id="heading-compat" class="info-card-title">Where it works</h2>
-            <span class="compat-badge">Baseline Web</span>
           </div>
           <div class="compat-body">
-            <div class="compat-main">
-              <table class="compat-table">
-                <tbody>
-                  <tr>
-                    <th scope="row">Web browsers</th>
-                    <td class="compat-yes">Full</td>
-                    <td class="compat-note">
-                      Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
-                      <code>font-palette</code>)
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Terminals / IDEs</th>
-                    <td class="compat-no">Not ideal</td>
-                    <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p class="compat-footnote">
-                Built for the web — drop one <code>.woff2</code> into CSS to highlight
-                <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, and
-                <code>&lt;textarea&gt;</code> across all modern browsers with zero JavaScript.
-              </p>
-            </div>
+            <table class="compat-table">
+              <tbody>
+                <tr>
+                  <th scope="row">Web browsers</th>
+                  <td class="compat-yes">Full</td>
+                  <td class="compat-note">
+                    Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
+                    <code>font-palette</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Terminals / IDEs</th>
+                  <td class="compat-no">Not ideal</td>
+                  <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
+                </tr>
+              </tbody>
+            </table>
             <div class="compat-privacy">
               100% local in your browser — your fonts never leave this device.
             </div>

@@ -5,7 +5,6 @@ import type { PatchFontOptions, PatchFontStats } from "../src/index.ts";
 import type { WorkerRequest, WorkerResponse } from "./worker.ts";
 
 type SpecimenPolarity = "light" | "dark";
-type ChromePolarity = "light" | "dark";
 
 interface FontPreset {
   readonly id: string;
@@ -24,8 +23,6 @@ interface CodeSample {
 }
 
 const FALLBACK_FAMILY_NAME = "ChromaType Font";
-const MIN_FONT_SIZE = 11;
-const MAX_FONT_SIZE = 22;
 const COMPILE_FLASH_MS = 550;
 const IDLE_WOFF2_DELAY_MS = 280;
 const DOWNLOAD_CTA_DEFAULT_LABEL = "Download Chroma’d .woff2";
@@ -122,9 +119,7 @@ interface AppState {
   themeId: string;
   hoveredThemeId: string | null;
   viewMode: SpecimenPolarity;
-  chromePolarity: ChromePolarity;
   syntaxEnabled: boolean;
-  fontSize: number;
   activeSampleId: string;
   sampleDirty: boolean;
   nextRequestId: number;
@@ -157,7 +152,6 @@ function getEl<T extends HTMLElement>(id: string, ctor: abstract new () => T): T
 }
 
 const dom = {
-  chromeThemeBtn: getEl("chrome-theme-btn", HTMLButtonElement),
   dropzone: getEl("dropzone", HTMLDivElement),
   fileInput: getEl("font-file-input", HTMLInputElement),
   chooseFontBtn: getEl("choose-font-btn", HTMLButtonElement),
@@ -173,21 +167,15 @@ const dom = {
   dismissWarnBtn: getEl("dismiss-warn-btn", HTMLButtonElement),
   fontPresetGrid: getEl("font-preset-grid", HTMLDivElement),
   languageGrid: getEl("language-grid", HTMLDivElement),
-  langPackSummary: getEl("lang-pack-summary", HTMLSpanElement),
   themeGrid: getEl("theme-grid", HTMLDivElement),
   themeMoreBtn: getEl("theme-more-btn", HTMLButtonElement),
   themeMorePopover: getEl("theme-more-popover", HTMLDivElement),
   studioStage: getEl("studio-stage", HTMLElement),
-  stageLangReadout: getEl("stage-lang-readout", HTMLSpanElement),
   resetSampleBtn: getEl("reset-sample-btn", HTMLButtonElement),
   syntaxToggleBtn: getEl("syntax-toggle-btn", HTMLButtonElement),
   viewLightBtn: getEl("view-light-btn", HTMLButtonElement),
   viewDarkBtn: getEl("view-dark-btn", HTMLButtonElement),
-  sizeDecBtn: getEl("size-dec-btn", HTMLButtonElement),
-  sizeIncBtn: getEl("size-inc-btn", HTMLButtonElement),
-  sizeReadout: getEl("size-readout", HTMLSpanElement),
   specimenShell: getEl("specimen-shell", HTMLDivElement),
-  specimenPaletteReadout: getEl("specimen-palette-readout", HTMLSpanElement),
   editor: getEl("editor", HTMLTextAreaElement),
   editableHint: getEl("editable-hint", HTMLSpanElement),
   compileIndicator: getEl("compile-indicator", HTMLSpanElement),
@@ -222,9 +210,7 @@ const state: AppState = {
   themeId: "default",
   hoveredThemeId: null,
   viewMode: "dark",
-  chromePolarity: "light",
   syntaxEnabled: true,
-  fontSize: 14,
   activeSampleId: "ts-generics",
   sampleDirty: false,
   nextRequestId: 1,
@@ -543,12 +529,6 @@ function renderLanguageGrid(): void {
     pill.append(mainBtn, cartBtn);
     dom.languageGrid.append(pill);
   }
-
-  if (state.languages.length > 1) {
-    dom.langPackSummary.textContent = `${String(state.languages.length)} packed`;
-  } else {
-    dom.langPackSummary.textContent = "Click + to pack more";
-  }
 }
 
 function buildThemeSwatch(preset: ThemePreset): HTMLSpanElement {
@@ -672,23 +652,10 @@ function activeFeatureCssValue(): string {
 function renderStageHeaderState(): void {
   const tag = activeFeatureTag();
   const cssVal = activeFeatureCssValue();
-  const langName = langDisplayName(state.activePreviewLang);
-
-  dom.stageLangReadout.replaceChildren();
-  const nameEl = document.createElement("span");
-  nameEl.textContent = langName;
-
-  const codeEl = document.createElement("code");
-  codeEl.className = "stage-feature-code";
-  codeEl.textContent = state.syntaxEnabled
-    ? `font-feature-settings: ${cssVal}`
-    : `font-feature-settings: "calt" 0 (original monochrome font)`;
-  codeEl.title = featureTagTooltip(tag);
-
-  dom.stageLangReadout.append(nameEl, codeEl);
 
   dom.syntaxToggleBtn.setAttribute("aria-pressed", String(state.syntaxEnabled));
   dom.syntaxToggleBtn.textContent = `Syntax (${tag}): ${state.syntaxEnabled ? "On" : "Off"}`;
+  dom.syntaxToggleBtn.title = `font-feature-settings: ${cssVal} — toggle OpenType syntax highlighting on/off without recompiling`;
 
   document.documentElement.style.setProperty("--preview-features", cssVal);
 }
@@ -698,22 +665,9 @@ function applyViewMode(mode: SpecimenPolarity): void {
   dom.specimenShell.dataset.view = mode;
   dom.viewLightBtn.setAttribute("aria-pressed", String(mode === "light"));
   dom.viewDarkBtn.setAttribute("aria-pressed", String(mode === "dark"));
-  dom.specimenPaletteReadout.textContent = `font-palette: ${mode}`;
   if (state.hoveredThemeId) {
     applyThemeHoverPreview(state.hoveredThemeId);
   }
-}
-
-function applyChromePolarity(polarity: ChromePolarity): void {
-  state.chromePolarity = polarity;
-  document.documentElement.dataset.theme = polarity;
-}
-
-function applyFontSize(size: number): void {
-  const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
-  state.fontSize = clamped;
-  dom.sizeReadout.textContent = `${String(clamped)}px`;
-  document.documentElement.style.setProperty("--preview-font-size", `${String(clamped)}px`);
 }
 
 function loadSample(sampleId: string): void {
@@ -1301,11 +1255,6 @@ async function handleUploadedFile(file: File): Promise<void> {
 }
 
 function wireEvents(): void {
-  // Header page chrome light/dark toggle (decoupled from specimen polarity)
-  dom.chromeThemeBtn.addEventListener("click", () => {
-    applyChromePolarity(state.chromePolarity === "light" ? "dark" : "light");
-  });
-
   // Dropzone & file input
   dom.chooseFontBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1397,10 +1346,6 @@ function wireEvents(): void {
   // Light | Dark specimen segmented toggle
   dom.viewLightBtn.addEventListener("click", () => applyViewMode("light"));
   dom.viewDarkBtn.addEventListener("click", () => applyViewMode("dark"));
-
-  // Font size stepper
-  dom.sizeDecBtn.addEventListener("click", () => applyFontSize(state.fontSize - 1));
-  dom.sizeIncBtn.addEventListener("click", () => applyFontSize(state.fontSize + 1));
 
   // Editor live input & reset
   dom.resetSampleBtn.addEventListener("click", () => {
@@ -1496,9 +1441,7 @@ function wireEvents(): void {
 
 function init(): void {
   applyThemeSurfaces(getThemePreset(state.themeId));
-  applyChromePolarity(state.chromePolarity);
   applyViewMode(state.viewMode);
-  applyFontSize(state.fontSize);
   loadSample(state.activeSampleId);
   renderDropzoneState();
   renderFontPresets();
