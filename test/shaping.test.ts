@@ -368,11 +368,7 @@ describe("TypeScript/JavaScript OpenType shaping", () => {
       const originLine = heroLines[1] ?? "";
       assertSpanBucket(originLine, "const", "kw");
       assertSpanBucket(originLine, "origin", "plain");
-      assertSpanBucket(
-        originLine,
-        "'https://trace.cafe'",
-        "str",
-      );
+      assertSpanBucket(originLine, "'https://trace.cafe'", "str");
       assertSpanBucket(originLine, ";", "op");
 
       const winLine = heroLines[2] ?? "";
