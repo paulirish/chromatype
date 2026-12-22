@@ -16,7 +16,7 @@ If you're exploring span-free syntax highlighting on the web, also check out Dav
 
 Funny timing: while ChromaType was being built, Shu Ding at Vercel Labs launched [Geist Mono Highlight](https://geist-mono-highlight.vercel.app/) on Dec 21, 2026. It takes a wildly different bet in the same OpenType space, compiling a tiny neural word-classifier (`gpu-lexer`) directly into ~3,600 `GSUB` lookups and ~48k glyphs inside Geist Mono (plus a slick `THME` variable axis) so it guesses colors for almost any language without a picker, which is genuinely fascinating.
 
-**Companion project:** Also check out [ThousandType](https://paulirish.github.io/thousandtype/) ([GitHub](https://github.com/paulirish/ThousandType)), which uses OpenType `reversesub` rules to bake live digit grouping (`1048576` → `1_048_576`) into terminal and web fonts without changing the underlying characters.
+**Companion project:** Also check out [ThousandType](https://paulirish.github.io/ThousandType/) ([GitHub](https://github.com/paulirish/ThousandType)), which uses OpenType `reversesub` rules to bake live digit grouping (`1048576` → `1_048_576`) into terminal and web fonts without changing the underlying characters.
 
 ## Supported Languages & Accuracy
 
