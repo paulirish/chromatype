@@ -188,6 +188,34 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
       dec: "#622cbc",
     },
   },
+  {
+    id: "gruvbox",
+    name: "Gruvbox",
+    darkBg: "#282828",
+    lightBg: "#fbf1c7",
+    darkFg: "#ebdbb2",
+    lightFg: "#3c3836",
+    dark: {
+      cmt: "#a89984",
+      str: "#b8bb26",
+      kw: "#fc5c48",
+      num: "#d3869b",
+      fn: "#83a598",
+      type: "#fabd2f",
+      op: "#fe8019",
+      dec: "#8ec07c",
+    },
+    light: {
+      cmt: "#665c54",
+      str: "#596300",
+      kw: "#9d0006",
+      num: "#8f3f71",
+      fn: "#076678",
+      type: "#8c5f00",
+      op: "#9e3b00",
+      dec: "#386a4b",
+    },
+  },
 ];
 
 export interface BucketContrastEntry {

@@ -2,7 +2,7 @@
 
 Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss06`) font compiler that bakes syntax highlighting for **7 languages** (TypeScript/JS, JSON, HTML, Python, CSS, SQL, Bash) directly into any monospace TrueType (`.ttf`) or `.woff2` font. Zero runtime JavaScript, zero `<span>` wrappers, and works in `<pre>`, `<code>`, and live keystroke-by-keystroke native `<textarea>` / `<input>` elements.
 
-Compiles in ~25–60ms in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-7-language `.woff2` (with 5 paired Dark and Light `CPAL` v1 palettes selectable via CSS `font-palette`).
+Compiles in ~25–60ms in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-7-language `.woff2` (with 6 paired Dark and Light `CPAL` v1 palettes selectable via CSS `font-palette`).
 
 **[Try the live studio →](https://paulirish.github.io/chromatype/)**
 
@@ -103,7 +103,7 @@ const input = await readFile("Inconsolata-Variable.ttf");
 const { ttf, woff2, stats } = await patchFont(input, {
   familyName: "Inconsolata Chroma",
   languages: ["typescript", "json"], // calt = TS/JS, ss01 = JSON
-  theme: "default", // default | owl | tokyo-night | catppuccin | github-high-contrast
+  theme: "default", // default | owl | tokyo-night | catppuccin | github-high-contrast | gruvbox
   // Optional custom palette overrides:
   // darkColors: { kw: "#c792ea" },
   // lightColors: { kw: "#7c3aed" },
