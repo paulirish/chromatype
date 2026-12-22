@@ -161,7 +161,7 @@ async function handleCompileUiCss(
   }
   const result = await patchFont(cachedTtf, {
     familyName: "ChromaType UI CSS",
-    languages: ["css"],
+    languages: ["css", "html"],
     theme: msg.theme,
     includeWoff2: false,
     allowProportional: true,

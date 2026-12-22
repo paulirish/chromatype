@@ -130,9 +130,11 @@ interface AppState {
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
+  sourceRevision: number;
   uiCssFontFace: FontFace | null;
   uiCssRequestId: number;
-  uiCssFontKey: string | null;
+  uiCssLoadedKey: string | null;
+  uiCssInFlightKey: string | null;
   fontSwapCounter: number;
 }
 
@@ -221,9 +223,11 @@ const state: AppState = {
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
+  sourceRevision: 0,
   uiCssFontFace: null,
   uiCssRequestId: 0,
-  uiCssFontKey: null,
+  uiCssLoadedKey: null,
+  uiCssInFlightKey: null,
   fontSwapCounter: 0,
 };
 
@@ -740,37 +744,35 @@ function renderEmbedCss(): void {
   syncCssDrawerHighlighting();
 }
 
+function applyCssDrawerFontFamily(family: string): void {
+  const stack = `"${family}", ui-monospace, SFMono-Regular, Menlo, monospace`;
+  document.documentElement.style.setProperty("--css-preview-font-family", stack);
+  dom.cssEmbedCode.style.fontFamily = stack;
+  dom.cssEmbedCode.style.fontFeatureSettings = '"calt" 1';
+  dom.cssEmbedCode.style.fontVariantLigatures = "contextual";
+}
+
 function syncCssDrawerHighlighting(): void {
-  const cssIdx = state.languages.indexOf("css");
-  if (cssIdx !== -1) {
-    const tag = featureTagForLanguageIndex(cssIdx);
-    const features = cssIdx === 0 ? '"calt" 1' : `"calt" 0, "${tag}" 1`;
-    document.documentElement.style.setProperty(
-      "--css-preview-font-family",
-      "var(--preview-font-family)",
-    );
-    document.documentElement.style.setProperty("--css-preview-features", features);
+  if (state.sourceRevision === 0 || state.lastTtf === null) {
     return;
   }
 
-  const wantKey = `${state.activePresetId ?? state.activeFileName}:${state.themeId}`;
-  if (state.uiCssFontFace && state.uiCssFontKey === wantKey) {
-    document.documentElement.style.setProperty(
-      "--css-preview-font-family",
-      `"${state.uiCssFontFace.family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
-    );
-    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
+  // Always use the dedicated CSS+HTML UI font (calt = CSS, ss01 = HTML) so #css-embed-code
+  // and inline homepage code snippets never inherit the editor's primary language or ss01 state.
+  const wantKey = `${String(state.sourceRevision)}:${state.themeId}`;
+  if (state.uiCssFontFace && state.uiCssLoadedKey === wantKey) {
+    applyCssDrawerFontFamily(state.uiCssFontFace.family);
     return;
   }
 
-  if (state.lastTtf === null) {
+  if (state.uiCssInFlightKey === wantKey) {
     return;
   }
 
   const id = state.nextRequestId;
   state.nextRequestId += 1;
   state.uiCssRequestId = id;
-  state.uiCssFontKey = wantKey;
+  state.uiCssInFlightKey = wantKey;
   const req: WorkerRequest = { type: "compile-ui-css", id, theme: state.themeId };
   worker.postMessage(req);
 }
@@ -781,6 +783,7 @@ async function applyUiCssFont(
   if (msg.id !== state.uiCssRequestId) {
     return;
   }
+  const resolvedKey = state.uiCssInFlightKey;
   state.fontSwapCounter += 1;
   const family = `ChromaTypeUiCss_${String(state.fontSwapCounter)}`;
   const face = new FontFace(family, new Uint8Array(msg.ttf));
@@ -791,16 +794,12 @@ async function applyUiCssFont(
   document.fonts.add(face);
   const prev = state.uiCssFontFace;
   state.uiCssFontFace = face;
+  state.uiCssLoadedKey = resolvedKey;
+  state.uiCssInFlightKey = null;
   if (prev) {
     document.fonts.delete(prev);
   }
-  if (!state.languages.includes("css")) {
-    document.documentElement.style.setProperty(
-      "--css-preview-font-family",
-      `"${family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
-    );
-    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
-  }
+  applyCssDrawerFontFamily(family);
 }
 
 function buildPatchOptions(): PatchFontOptions {
@@ -1059,6 +1058,7 @@ async function applyCompiledResult(
   }
 
   if (loadMeta) {
+    state.sourceRevision += 1;
     state.activePresetId = loadMeta.presetId;
     state.activeFileName = loadMeta.fileName;
     state.activeFormat = msg.stats.inputFormat;
@@ -1161,6 +1161,11 @@ function handleWorkerMessage(event: MessageEvent<WorkerResponse>): void {
     pendingLoadMeta.delete(msg.id);
     const woff2Meta = woff2ExportMeta.get(msg.id);
     woff2ExportMeta.delete(msg.id);
+
+    if (msg.id === state.uiCssRequestId) {
+      state.uiCssInFlightKey = null;
+      return;
+    }
 
     if (woff2Meta) {
       state.pendingWoff2BuildId = null;

@@ -504,12 +504,12 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         "Downloaded .ttf must contain active preset family name",
       );
 
-      // Verify always-visible Usage CSS card keeps primary calt enabled and is highlighted by ChromaType itself
+      // Verify always-visible Usage CSS card keeps primary calt enabled and stays on its dedicated CSS font
       assert.equal(await page.locator("#css-drawer").isVisible(), true);
       await page.waitForFunction(
         () => {
           const el = document.querySelector("#css-embed-code");
-          return el !== null && /ChromaType/.test(getComputedStyle(el).fontFamily);
+          return el !== null && /ChromaTypeUiCss_/.test(getComputedStyle(el).fontFamily);
         },
         undefined,
         { timeout: 5_000 },
@@ -523,6 +523,86 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       assert.match(
         embedCssJson,
         /code\.lang-json \{[\s\S]*font-feature-settings: "calt" 0, "ss01" 1;/,
+      );
+
+      // Regression: packing CSS as secondary (ss01) or switching primary language + baking non-CSS langs
+      // must never leak ChromaTypeLive_ into #css-embed-code or break CSS highlighting.
+      await page.locator('[data-lang-cart="css"]').click();
+      await page.waitForFunction(
+        () => document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready",
+        undefined,
+        { timeout: 10_000 },
+      );
+      const cssFontWhenPacked = await page.evaluate(() => {
+        const el = document.querySelector("#css-embed-code");
+        return el ? getComputedStyle(el).fontFamily : "";
+      });
+      assert.match(
+        cssFontWhenPacked,
+        /ChromaTypeUiCss_/,
+        `#css-embed-code must keep dedicated ChromaTypeUiCss_ font when CSS is packed (got: ${cssFontWhenPacked})`,
+      );
+
+      // Switch primary to Python and bake SQL + Bash (no CSS); verify #css-embed-code renders real CSS colors
+      await page.locator('[data-lang-select="python"]').click();
+      await page.locator('[data-lang-cart="sql"]').click();
+      await page.locator('[data-lang-cart="bash"]').click();
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector("#css-embed-code");
+          return (
+            document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready" &&
+            el !== null &&
+            /ChromaTypeUiCss_/.test(getComputedStyle(el).fontFamily)
+          );
+        },
+        undefined,
+        { timeout: 10_000 },
+      );
+      const cssEl = page.locator("#css-embed-code");
+      await cssEl.scrollIntoViewIfNeeded();
+      const cssDrawerPng = decodePng(await page.locator("#css-drawer").screenshot());
+      const tokenBoxes = await page.evaluate(() => {
+        const drawerEl = document.querySelector("#css-drawer");
+        const code = document.querySelector("#css-embed-code");
+        if (!drawerEl || !code) {
+          throw new Error("Missing #css-drawer or #css-embed-code");
+        }
+        const drawer = drawerEl.getBoundingClientRect();
+        const textNode = code.firstChild;
+        if (!(textNode instanceof Text)) {
+          throw new Error("Expected Text node inside #css-embed-code");
+        }
+        const text = textNode.data;
+        const boxFor = (needle: string) => {
+          const idx = text.indexOf(needle);
+          const range = document.createRange();
+          range.setStart(textNode, idx);
+          range.setEnd(textNode, idx + needle.length);
+          const r = range.getBoundingClientRect();
+          return {
+            x: Math.round(r.left - drawer.left),
+            y: Math.round(r.top - drawer.top),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          };
+        };
+        return { atRule: boxFor("@font-face"), prop: boxFor("font-family") };
+      });
+      const defaultPreset = getThemePreset("default");
+      const atRuleSample = sampleBoxInkRgb(cssDrawerPng, tokenBoxes.atRule, defaultPreset.lightBg);
+      const propSample = sampleBoxInkRgb(cssDrawerPng, tokenBoxes.prop, defaultPreset.lightBg);
+      const atRuleMatch = classifyRgb(atRuleSample.rgb, defaultPreset.light, defaultPreset.lightFg);
+      const propMatch = classifyRgb(propSample.rgb, defaultPreset.light, defaultPreset.lightFg);
+      assert.equal(
+        atRuleMatch.bucket,
+        "kw",
+        `@font-face in #css-embed-code should render as CSS kw, got ${atRuleMatch.bucket}`,
+      );
+      assert.equal(
+        propMatch.bucket,
+        "fn",
+        `font-family in #css-embed-code should render as CSS fn, got ${propMatch.bucket}`,
       );
 
       // Switch preview back to TypeScript and test Tokyo Night preset + immediate concurrent Download .woff2

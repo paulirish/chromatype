@@ -49,9 +49,10 @@
           <p class="intro-lede">
             Completely dynamic, too! How? The OpenType spec is <strong><em>amazing</em></strong
             >. (More on the <a href="#how-it-works">how below</a>). We patch monospace fonts with
-            OpenType color and shaping rules so your <code>&lt;pre&gt;</code>,
-            <code>&lt;code&gt;</code>, and <code>&lt;textarea&gt;</code> elements highlight on their
-            own. (No JS or <code>&lt;span&gt;</code>s needed).
+            OpenType color and shaping rules so your <code class="lang-html">&lt;pre&gt;</code>,
+            <code class="lang-html">&lt;code&gt;</code>, and
+            <code class="lang-html">&lt;textarea&gt;</code> elements highlight on their own. (No JS
+            or <code class="lang-html">&lt;span&gt;</code>s needed).
           </p>
         </div>
 
@@ -118,13 +119,13 @@
                   <p class="popover-copy">
                     Use the <code>chromatype</code> package to bake any palette into
                     <code>CPAL</code> v1, or override colors directly in CSS with
-                    <code>@font-palette-values</code>.
+                    <code class="lang-css">@font-palette-values</code>.
                   </p>
                   <pre class="popover-code"><code>patchFont(bytes, {
   darkColors: { kw: "#ff7b72", str: "#7ee787" },
   lightColors: { kw: "#cf222e", str: "#116329" },
 });</code></pre>
-                  <pre class="popover-code"><code>@font-palette-values --custom {
+                  <pre class="popover-code"><code class="lang-css">@font-palette-values --custom {
   font-family: "Inconsolata Chroma";
   base-palette: 0; /* 0 dark, 1 light */
   override-colors: 2 #c792ea, 4 #82aaff;
@@ -185,7 +186,7 @@
             <div class="stage-toolbar">
               <div class="toolbar-left">
                 <span id="editable-hint" class="specimen-claim">
-                  Psst.. type in this editable <code>&lt;textarea&gt;</code>!
+                  Psst.. type in this editable <code class="lang-html">&lt;textarea&gt;</code>!
                 </span>
                 <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
                   Reset
@@ -365,11 +366,13 @@
             >.
           </p>
           <p class="band-prose band-prose-muted">
-            FYI: if your CSS reset sets <code>font-variant-ligatures: none</code>, keep
-            <code>font-feature-settings: "calt" 1</code> on code blocks (and
-            <code>"calt" 0</code> inside <code>@media (forced-colors: active)</code>). On editable
-            <code>&lt;textarea&gt;</code>s, add <code>spellcheck="false"</code> so spellcheck
-            squiggles don't split shaping runs.
+            FYI: if your CSS reset sets
+            <code class="lang-css">font-variant-ligatures: none</code>, keep
+            <code class="lang-css">font-feature-settings: "calt" 1</code> on code blocks (and
+            <code class="lang-css">"calt" 0</code> inside
+            <code class="lang-css">@media (forced-colors: active)</code>). On editable
+            <code class="lang-html">&lt;textarea&gt;</code>s, add <code>spellcheck="false"</code> so
+            spellcheck squiggles don't split shaping runs.
           </p>
         </div>
 
@@ -393,7 +396,8 @@
           <p class="band-prose">
             <strong>Good fit:</strong> you're already shipping a monospace webfont (1 language is ~0
             to +8 KB WOFF2; all 7 is +14 to +24 KB), you want zero runtime JS and zero DOM spans, or
-            you want live highlighting inside a native <code>&lt;textarea&gt;</code>.
+            you want live highlighting inside a native
+            <code class="lang-html">&lt;textarea&gt;</code>.
           </p>
           <p class="band-prose band-prose-muted">
             <strong>Skip it if:</strong> you stick with system monospace and watch every KB (<a
@@ -521,9 +525,9 @@
                 OpenType shaping runs synchronously on the main thread during Layout (HarfBuzz in
                 Chrome/Firefox, CoreText in Safari). You skip keeping ~1,200+ extra DOM nodes around
                 for later style recalcs, though on slower phones a 200-line block is still a ~50ms+
-                task. Pair long <code>&lt;pre&gt;</code> pages with
-                <code>content-visibility: auto</code> + <code>contain-intrinsic-size</code> and
-                you're good.
+                task. Pair long <code class="lang-html">&lt;pre&gt;</code> pages with
+                <code class="lang-css">content-visibility: auto</code> +
+                <code>contain-intrinsic-size</code> and you're good.
               </p>
             </article>
 
@@ -555,7 +559,7 @@
           <h2 id="heading-how" class="band-title">How it works</h2>
           <p class="band-prose band-prose-muted">
             Just OpenType color and substitution tables running inside the browser's text shaper (no
-            runtime tokenizer, no <code>&lt;span&gt;</code> tree). Nerdy
+            runtime tokenizer, no <code class="lang-html">&lt;span&gt;</code> tree). Nerdy
             <a
               href="https://github.com/paulirish/chromatype/blob/main/docs/how-it-works.md"
               target="_blank"
@@ -632,18 +636,22 @@
             <h3>Where it works</h3>
             <p>
               COLR and <code>font-palette</code> work across Chrome/Edge 101+, Firefox 107+, and
-              Safari 15.4+ (the CSS snippet above uses modern <code>light-dark()</code>) in
-              <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, and live
-              <code>&lt;textarea&gt;</code>. Grab the <code>.ttf</code> (via <code>▾</code>) for
-              local desktop apps (Word, Notepad, Firefox <code>userContent.css</code>); skip it for
-              terminals or IDEs though (they mostly ignore COLR or want ANSI).
+              Safari 15.4+ (the CSS snippet above uses modern
+              <code class="lang-css">light-dark()</code>) in
+              <code class="lang-html">&lt;pre&gt;</code>,
+              <code class="lang-html">&lt;code&gt;</code>, and live
+              <code class="lang-html">&lt;textarea&gt;</code>. Grab the <code>.ttf</code> (via
+              <code>▾</code>) for local desktop apps (Word, Notepad, Firefox
+              <code>userContent.css</code>); skip it for terminals or IDEs though (they mostly
+              ignore COLR or want ANSI).
             </p>
           </article>
 
           <article class="prose-item">
             <h3>Rough edges</h3>
             <p>
-              OpenType shapes one visual line at a time, so multi-line <code>/* ... */</code>
+              OpenType shapes one visual line at a time, so multi-line
+              <code class="lang-css">/* ... */</code>
               comments and multi-line strings/templates reset at line breaks (including soft-wrapped
               lines), and missing glyphs that trigger OS font fallback (like emoji/CJK) can split
               the rest of that line's run. Only .ttf / .woff2 for now (no .otf yet), source coding
@@ -733,8 +741,10 @@
                   </th>
                   <td class="num">99.9% <span class="row-sub">@pierre/highlights</span></td>
                   <td>
-                    Embedded <code>&lt;script&gt;</code>/<code>&lt;style&gt;</code> languages,
-                    standalone <code>&gt;</code> lines
+                    Embedded <code class="lang-html">&lt;script&gt;</code>/<code class="lang-html"
+                      >&lt;style&gt;</code
+                    >
+                    languages, standalone <code>&gt;</code> lines
                   </td>
                 </tr>
                 <tr>

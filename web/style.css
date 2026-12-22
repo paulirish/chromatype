@@ -1191,7 +1191,8 @@
   .css-embed-pre {
     overflow-x: auto;
     font-family: var(--css-preview-font-family, var(--font-mono));
-    font-feature-settings: var(--css-preview-features, "calt" 1);
+    font-feature-settings: "calt" 1;
+    font-variant-ligatures: contextual;
     font-palette: light;
     font-size: 12.5px;
     font-size-adjust: 0.5;
@@ -1205,6 +1206,35 @@
     font-family: inherit;
     font-size: inherit;
     font-size-adjust: inherit;
+    font-feature-settings: inherit;
+    font-variant-ligatures: inherit;
+  }
+
+  code.lang-css,
+  code.lang-html {
+    font-family: var(--css-preview-font-family, var(--font-mono));
+    font-palette: light;
+    font-variant-ligatures: contextual;
+    forced-color-adjust: none;
+  }
+
+  code.lang-css {
+    font-feature-settings: "calt" 1;
+  }
+
+  code.lang-html {
+    font-feature-settings:
+      "calt" 0,
+      "ss01" 1;
+  }
+
+  @media (forced-colors: active) {
+    code.lang-css,
+    code.lang-html {
+      font-feature-settings:
+        "calt" 0,
+        "ss01" 0;
+    }
   }
 
   /* Tradeoffs Comparison Table */
