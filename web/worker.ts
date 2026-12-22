@@ -26,6 +26,7 @@ export type WorkerRequest =
   | {
       type: "compile-ui-css";
       id: number;
+      bytes: ArrayBuffer;
       theme: string;
     };
 
@@ -156,10 +157,11 @@ async function handleExportWoff2(
 async function handleCompileUiCss(
   msg: Extract<WorkerRequest, { type: "compile-ui-css" }>,
 ): Promise<void> {
-  if (!cachedTtf) {
-    return;
-  }
-  const result = await patchFont(cachedTtf, {
+  const raw = new Uint8Array(msg.bytes);
+  const ttfInput = isWoff2(raw)
+    ? await (await import("../src/woff2.ts")).decompressWoff2(raw)
+    : raw;
+  const result = await patchFont(ttfInput, {
     familyName: "ChromaType UI CSS",
     languages: ["css", "html"],
     theme: msg.theme,

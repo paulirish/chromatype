@@ -509,7 +509,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       await page.waitForFunction(
         () => {
           const el = document.querySelector("#css-embed-code");
-          return el !== null && /ChromaTypeUiCss_/.test(getComputedStyle(el).fontFamily);
+          return el !== null && /ChromaTypeUiCss/.test(getComputedStyle(el).fontFamily);
         },
         undefined,
         { timeout: 5_000 },
@@ -539,8 +539,8 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       });
       assert.match(
         cssFontWhenPacked,
-        /ChromaTypeUiCss_/,
-        `#css-embed-code must keep dedicated ChromaTypeUiCss_ font when CSS is packed (got: ${cssFontWhenPacked})`,
+        /ChromaTypeUiCss/,
+        `#css-embed-code must keep dedicated ChromaTypeUiCss font when CSS is packed (got: ${cssFontWhenPacked})`,
       );
 
       // Switch primary to Python and bake SQL + Bash (no CSS); verify #css-embed-code renders real CSS colors
@@ -553,7 +553,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
           return (
             document.querySelector("#studio-stage")?.getAttribute("data-build-state") === "ready" &&
             el !== null &&
-            /ChromaTypeUiCss_/.test(getComputedStyle(el).fontFamily)
+            /ChromaTypeUiCss/.test(getComputedStyle(el).fontFamily)
           );
         },
         undefined,

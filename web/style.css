@@ -1210,6 +1210,13 @@
     font-variant-ligatures: inherit;
   }
 
+  /* Dogfood @font-palette-values: recolor HTML tag names (slot 2) from red to crisp green */
+  @font-palette-values --html-inline {
+    font-family: "ChromaTypeUiCss";
+    base-palette: 1;
+    override-colors: 2 #116329;
+  }
+
   code.lang-css,
   code.lang-html {
     font-family: var(--css-preview-font-family, var(--font-mono));
@@ -1226,6 +1233,7 @@
     font-feature-settings:
       "calt" 0,
       "ss01" 1;
+    font-palette: --html-inline;
   }
 
   @media (forced-colors: active) {

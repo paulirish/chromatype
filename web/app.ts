@@ -23,7 +23,10 @@ interface CodeSample {
 
 const FALLBACK_FAMILY_NAME = "ChromaType Font";
 const COMPILE_FLASH_MS = 550;
+const IDLE_UI_CSS_DELAY_MS = 250;
 const IDLE_WOFF2_DELAY_MS = 500;
+const UI_CSS_FONT_FAMILY = "ChromaTypeUiCss";
+const UI_CSS_PRESET_ID = "jetbrains-mono";
 const DOWNLOAD_CTA_DEFAULT_LABEL = "Download Chroma’d .woff2";
 
 const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
@@ -130,11 +133,9 @@ interface AppState {
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
-  sourceRevision: number;
   uiCssFontFace: FontFace | null;
   uiCssRequestId: number;
-  uiCssLoadedKey: string | null;
-  uiCssInFlightKey: string | null;
+  uiCssState: "idle" | "loading" | "ready";
   fontSwapCounter: number;
 }
 
@@ -223,11 +224,9 @@ const state: AppState = {
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
-  sourceRevision: 0,
   uiCssFontFace: null,
   uiCssRequestId: 0,
-  uiCssLoadedKey: null,
-  uiCssInFlightKey: null,
+  uiCssState: "idle",
   fontSwapCounter: 0,
 };
 
@@ -244,7 +243,10 @@ function getWoff2Worker(): Worker {
 }
 
 let compileFlashTimer: number | null = null;
+let idleUiCssTimer: number | null = null;
+let idleUiCssHandle: number | null = null;
 let idleWoff2Timer: number | null = null;
+let presetSelectionSeq = 0;
 let dragDepth = 0;
 
 function formatKb(bytes: number): string {
@@ -744,6 +746,17 @@ function renderEmbedCss(): void {
   syncCssDrawerHighlighting();
 }
 
+function clearIdleUiCssTimer(): void {
+  if (idleUiCssTimer !== null) {
+    window.clearTimeout(idleUiCssTimer);
+    idleUiCssTimer = null;
+  }
+  if (idleUiCssHandle !== null && typeof window.cancelIdleCallback === "function") {
+    window.cancelIdleCallback(idleUiCssHandle);
+    idleUiCssHandle = null;
+  }
+}
+
 function applyCssDrawerFontFamily(family: string): void {
   const stack = `"${family}", ui-monospace, SFMono-Regular, Menlo, monospace`;
   document.documentElement.style.setProperty("--css-preview-font-family", stack);
@@ -752,29 +765,71 @@ function applyCssDrawerFontFamily(family: string): void {
   dom.cssEmbedCode.style.fontVariantLigatures = "contextual";
 }
 
-function syncCssDrawerHighlighting(): void {
-  if (state.sourceRevision === 0 || state.lastTtf === null) {
+async function dispatchUiCssCompile(): Promise<void> {
+  if (state.uiCssState !== "idle" || isCompilePending() || state.lastTtf === null) {
     return;
   }
+  const preset = FONT_PRESETS.find((p) => p.id === UI_CSS_PRESET_ID) ?? FONT_PRESETS[0];
+  if (!preset) {
+    return;
+  }
+  state.uiCssState = "loading";
+  try {
+    let cached = presetFontCache.get(preset.id);
+    if (!cached) {
+      const response = await fetch(preset.url);
+      if (!response.ok) {
+        state.uiCssState = "idle";
+        return;
+      }
+      cached = await response.arrayBuffer();
+      presetFontCache.set(preset.id, cached);
+    }
+    if (isCompilePending()) {
+      state.uiCssState = "idle";
+      return;
+    }
+    const id = state.nextRequestId;
+    state.nextRequestId += 1;
+    state.uiCssRequestId = id;
+    const transferBytes = cached.slice(0);
+    const req: WorkerRequest = {
+      type: "compile-ui-css",
+      id,
+      bytes: transferBytes,
+      theme: "default",
+    };
+    worker.postMessage(req, [transferBytes]);
+  } catch {
+    state.uiCssState = "idle";
+  }
+}
 
-  // Always use the dedicated CSS+HTML UI font (calt = CSS, ss01 = HTML) so #css-embed-code
-  // and inline homepage code snippets never inherit the editor's primary language or ss01 state.
-  const wantKey = `${String(state.sourceRevision)}:${state.themeId}`;
-  if (state.uiCssFontFace && state.uiCssLoadedKey === wantKey) {
+function syncCssDrawerHighlighting(): void {
+  if (state.uiCssState === "ready" && state.uiCssFontFace) {
     applyCssDrawerFontFamily(state.uiCssFontFace.family);
     return;
   }
-
-  if (state.uiCssInFlightKey === wantKey) {
+  clearIdleUiCssTimer();
+  if (state.uiCssState !== "idle" || isCompilePending() || state.lastTtf === null) {
     return;
   }
 
-  const id = state.nextRequestId;
-  state.nextRequestId += 1;
-  state.uiCssRequestId = id;
-  state.uiCssInFlightKey = wantKey;
-  const req: WorkerRequest = { type: "compile-ui-css", id, theme: state.themeId };
-  worker.postMessage(req);
+  // Compile the page's JetBrains Mono CSS+HTML dogfooding font once, after the hero demo has painted.
+  idleUiCssTimer = window.setTimeout(() => {
+    idleUiCssTimer = null;
+    if (typeof window.requestIdleCallback === "function") {
+      idleUiCssHandle = window.requestIdleCallback(
+        () => {
+          idleUiCssHandle = null;
+          void dispatchUiCssCompile();
+        },
+        { timeout: 350 },
+      );
+    } else {
+      void dispatchUiCssCompile();
+    }
+  }, IDLE_UI_CSS_DELAY_MS);
 }
 
 async function applyUiCssFont(
@@ -783,10 +838,7 @@ async function applyUiCssFont(
   if (msg.id !== state.uiCssRequestId) {
     return;
   }
-  const resolvedKey = state.uiCssInFlightKey;
-  state.fontSwapCounter += 1;
-  const family = `ChromaTypeUiCss_${String(state.fontSwapCounter)}`;
-  const face = new FontFace(family, new Uint8Array(msg.ttf));
+  const face = new FontFace(UI_CSS_FONT_FAMILY, new Uint8Array(msg.ttf));
   await face.load();
   if (msg.id !== state.uiCssRequestId) {
     return;
@@ -794,12 +846,11 @@ async function applyUiCssFont(
   document.fonts.add(face);
   const prev = state.uiCssFontFace;
   state.uiCssFontFace = face;
-  state.uiCssLoadedKey = resolvedKey;
-  state.uiCssInFlightKey = null;
+  state.uiCssState = "ready";
   if (prev) {
     document.fonts.delete(prev);
   }
-  applyCssDrawerFontFamily(family);
+  applyCssDrawerFontFamily(UI_CSS_FONT_FAMILY);
 }
 
 function buildPatchOptions(): PatchFontOptions {
@@ -813,6 +864,7 @@ function buildPatchOptions(): PatchFontOptions {
 }
 
 function triggerCompile(): void {
+  clearIdleUiCssTimer();
   clearIdleWoff2Timer();
   const id = state.nextRequestId;
   state.nextRequestId += 1;
@@ -853,6 +905,7 @@ function loadFontBuffer(
     allowProportional?: boolean;
   },
 ): void {
+  clearIdleUiCssTimer();
   clearIdleWoff2Timer();
 
   const id = state.nextRequestId;
@@ -900,6 +953,8 @@ function loadFontBuffer(
 }
 
 async function selectFontPreset(preset: FontPreset): Promise<void> {
+  presetSelectionSeq += 1;
+  const seq = presetSelectionSeq;
   hideDropzoneAlerts();
   let cached = presetFontCache.get(preset.id);
   if (!cached) {
@@ -912,11 +967,17 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
       cached = await response.arrayBuffer();
       presetFontCache.set(preset.id, cached);
     } catch (error) {
+      if (seq !== presetSelectionSeq) {
+        return;
+      }
       renderFontPresets(null);
       const message = error instanceof Error ? error.message : String(error);
       showDropzoneError(message);
       return;
     }
+  }
+  if (seq !== presetSelectionSeq) {
+    return;
   }
 
   state.activePresetId = preset.id;
@@ -1050,6 +1111,8 @@ async function applyCompiledResult(
   const previewFamily = `"${runtimeFamily}", ui-monospace, SFMono-Regular, Menlo, monospace`;
   document.documentElement.style.setProperty("--preview-font-family", previewFamily);
   dom.editor.style.fontFamily = previewFamily;
+  dom.editor.style.fontFeatureSettings = activeFeatureCssValue();
+  dom.editor.style.fontVariantLigatures = state.syntaxEnabled ? "contextual" : "none";
   if (prevFace) {
     document.fonts.delete(prevFace);
   }
@@ -1058,7 +1121,6 @@ async function applyCompiledResult(
   }
 
   if (loadMeta) {
-    state.sourceRevision += 1;
     state.activePresetId = loadMeta.presetId;
     state.activeFileName = loadMeta.fileName;
     state.activeFormat = msg.stats.inputFormat;
@@ -1163,7 +1225,7 @@ function handleWorkerMessage(event: MessageEvent<WorkerResponse>): void {
     woff2ExportMeta.delete(msg.id);
 
     if (msg.id === state.uiCssRequestId) {
-      state.uiCssInFlightKey = null;
+      state.uiCssState = "idle";
       return;
     }
 
