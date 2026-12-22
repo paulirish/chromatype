@@ -4,6 +4,8 @@ Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss06
 
 Compiles in ~25–60ms in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-7-language `.woff2` (with 5 paired Dark and Light `CPAL` v1 palettes selectable via CSS `font-palette`).
 
+**[Try the live studio →](https://paulirish.github.io/chromatype/)**
+
 ![ChromaType browser studio](docs/studio.png)
 
 ## Credit & Related Work
@@ -13,6 +15,8 @@ If this all feels familiar, you probably saw Heikki Lotvonen's [_Font with Built
 If you're exploring span-free syntax highlighting on the web, also check out Dave Rupert's [MicroLighter](https://github.com/davatron5000/microlighter) (which avoids DOM `<span>` bloat via `CSS.highlights`) and [@pierre/highlights](https://diffs.com/docs#highlights).
 
 Funny timing: while ChromaType was being built, Shu Ding at Vercel Labs launched [Geist Mono Highlight](https://geist-mono-highlight.vercel.app/) on Dec 21, 2026. It takes a wildly different bet in the same OpenType space, compiling a tiny neural word-classifier (`gpu-lexer`) directly into ~3,600 `GSUB` lookups and ~48k glyphs inside Geist Mono (plus a slick `THME` variable axis) so it guesses colors for almost any language without a picker, which is genuinely fascinating.
+
+**Companion project:** Also check out [ThousandType](https://paulirish.github.io/thousandtype/) ([GitHub](https://github.com/paulirish/ThousandType)), which uses OpenType `reversesub` rules to bake live digit grouping (`1048576` → `1_048_576`) into terminal and web fonts without changing the underlying characters.
 
 ## Supported Languages & Accuracy
 

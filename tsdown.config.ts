@@ -89,6 +89,7 @@ export default defineConfig([
       { from: "web/index.html", to: "site" },
       { from: "web/style.css", to: "site" },
       { from: "web/label-fonts.css", to: "site" },
+      { from: "web/og-image.png", to: "site" },
     ],
     async onSuccess() {
       const { default: compress } = await import("wawoff2/compress.js");

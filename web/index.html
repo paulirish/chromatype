@@ -8,6 +8,33 @@
       name="description"
       content="Zero-JS syntax highlighting baked straight into any monospace font using OpenType COLR/CPAL/GSUB goodness."
     />
+    <link rel="canonical" href="https://paulirish.github.io/chromatype/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ChromaType" />
+    <meta property="og:title" content="ChromaType: syntax highlighting baked into the font" />
+    <meta
+      property="og:description"
+      content="Zero-JS syntax highlighting baked straight into any monospace font using OpenType COLR/CPAL/GSUB. Works in pre, code, and live textarea."
+    />
+    <meta property="og:url" content="https://paulirish.github.io/chromatype/" />
+    <meta property="og:image" content="https://paulirish.github.io/chromatype/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="ChromaType preview showing TypeScript syntax highlighted natively in a dark code block via OpenType COLR and GSUB"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ChromaType: syntax highlighting baked into the font" />
+    <meta
+      name="twitter:description"
+      content="Zero-JS syntax highlighting baked straight into any monospace font using OpenType COLR/CPAL/GSUB."
+    />
+    <meta name="twitter:image" content="https://paulirish.github.io/chromatype/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="ChromaType preview showing TypeScript syntax highlighted natively in a dark code block via OpenType COLR and GSUB"
+    />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='5' width='4' height='14' rx='2' fill='%23ff7b72'/%3E%3Crect x='10' y='7' width='4' height='10' rx='2' fill='%233fb950'/%3E%3Crect x='17' y='3' width='4' height='18' rx='2' fill='%2358a6ff'/%3E%3C/svg%3E"
@@ -803,12 +830,65 @@
           </div>
         </div>
       </section>
+      <!-- Companion Project Callout -->
+      <aside class="band sibling-band" aria-labelledby="heading-sibling">
+        <a
+          class="sibling-card"
+          href="https://paulirish.github.io/thousandtype/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <div class="sibling-copy">
+            <span class="sibling-eyebrow">Also in this OpenType series</span>
+            <h2 id="heading-sibling" class="sibling-title">
+              <span class="sibling-mark-tt" aria-hidden="true">
+                <span class="tt-digit"></span>
+                <span class="tt-sep"></span>
+                <span class="tt-digit"></span>
+                <span class="tt-digit"></span>
+                <span class="tt-digit"></span>
+              </span>
+              <span>ThousandType</span>
+              <span class="sibling-arrow" aria-hidden="true">↗</span>
+            </h2>
+            <p class="sibling-desc">
+              Digit grouping, baked into the font. Patches terminal and web fonts with OpenType
+              <code>reversesub</code> rules so long numbers render in groups of three while
+              copy-paste and Ctrl+F still get the raw digits.
+            </p>
+          </div>
+          <div class="sibling-preview" aria-hidden="true">
+            <div class="sibling-preview-row">
+              <span class="tt-before">1048576</span>
+              <span class="tt-arrow">→</span>
+              <span class="tt-after"
+                >1<span class="tt-u">_</span>048<span class="tt-u">_</span>576</span
+              >
+            </div>
+            <div class="sibling-preview-row">
+              <span class="tt-before">14829500000</span>
+              <span class="tt-arrow">→</span>
+              <span class="tt-after"
+                >14<span class="tt-u">_</span>829<span class="tt-u">_</span>500<span class="tt-u"
+                  >_</span
+                >000</span
+              >
+            </div>
+          </div>
+        </a>
+      </aside>
     </main>
 
     <footer class="site-footer">
       <div class="container footer-inner">
         <p>Made with ❤️ and 🤖 (lol) by Paul · Apache-2.0</p>
         <div class="footer-links">
+          <a
+            href="https://paulirish.github.io/thousandtype/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >ThousandType ↗</a
+          >
           <a
             href="https://github.com/hlotvonen/FontWithASyntaxHighlighter"
             target="_blank"
