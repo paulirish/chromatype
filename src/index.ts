@@ -4,7 +4,11 @@ import {
   buildColrV0,
   buildCpalV1,
 } from "./colr-cpal.ts";
-import { compileLanguagesToGsubSpec, createGlyphAtlas } from "./grammar/ir.ts";
+import {
+  collectReachableGsubOutputGids,
+  compileLanguagesToGsubSpec,
+  createGlyphAtlas,
+} from "./grammar/ir.ts";
 import type { LanguageFeatureBinding, LanguageGrammar } from "./grammar/ir.ts";
 import { getLanguage } from "./grammar/languages/index.ts";
 import {
@@ -206,18 +210,19 @@ export async function patchFont(
     extraSingleCharStates,
   });
 
-  // Also check any lexExtraGids for empty contours so COLR never references empty outlines
-  const extraEmpty = getEmptyContourGlyphIds(tables, atlas.lexExtraGids);
-  const filteredColrEntries =
-    extraEmpty.size === 0
-      ? atlas.colrEntries
-      : atlas.colrEntries.filter((entry) => !extraEmpty.has(entry.layerGlyphId));
-
   const { spec: gsubSpec, bindings: languageBindings } = compileLanguagesToGsubSpec(
     atlas,
     languages,
   );
   const gsubTable = compileGsub(gsubSpec);
+  const reachableOutputGids = collectReachableGsubOutputGids(gsubSpec);
+
+  // Check lexExtraGids for empty contours so COLR never references empty outlines,
+  // and prune COLR v0 entries whose baseGlyphId is never emitted by any active GSUB lookup.
+  const extraEmpty = getEmptyContourGlyphIds(tables, atlas.lexExtraGids);
+  const filteredColrEntries = atlas.colrEntries.filter(
+    (entry) => !extraEmpty.has(entry.layerGlyphId) && reachableOutputGids.has(entry.baseGlyphId),
+  );
 
   const { preset, dark, light } = resolveThemePalettes({
     themeId: options.theme,

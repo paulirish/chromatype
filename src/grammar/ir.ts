@@ -569,3 +569,111 @@ export function compileLanguagesToGsubSpec(
 
   return { spec: { lookups, features }, bindings };
 }
+
+function takeUncoveredFilter(
+  visitedFilters: Map<string, Set<number> | null>,
+  name: string,
+  inputFilter: ReadonlySet<number> | undefined,
+): { skip: boolean; filter: ReadonlySet<number> | undefined } {
+  const seen = visitedFilters.get(name);
+  if (seen === undefined) {
+    visitedFilters.set(name, inputFilter ? new Set(inputFilter) : null);
+    return { skip: false, filter: inputFilter };
+  }
+  if (seen === null) {
+    return { skip: true, filter: undefined };
+  }
+  if (inputFilter === undefined) {
+    visitedFilters.set(name, null);
+    return { skip: false, filter: undefined };
+  }
+  const uncovered = [...inputFilter].filter((g) => !seen.has(g));
+  if (uncovered.length === 0) {
+    return { skip: true, filter: undefined };
+  }
+  for (const g of uncovered) {
+    seen.add(g);
+  }
+  return { skip: false, filter: new Set(uncovered) };
+}
+
+/**
+ * Compute the set of glyph IDs that can be emitted by active `GSUB` feature lookups
+ * (including nested lookups targeted by `chain` actions), ignoring unreferenced lookups.
+ */
+export function collectReachableGsubOutputGids(spec: GsubSpec): Set<number> {
+  const byName = new Map<string, GsubLookupSpec>(spec.lookups.map((l) => [l.name, l]));
+  const singlePairs = new Map<string, ReadonlyMap<number, number>>(
+    spec.lookups
+      .filter((l): l is Extract<GsubLookupSpec, { kind: "single" }> => l.kind === "single")
+      .map((l) => [l.name, new Map(l.pairs)]),
+  );
+
+  const reachable = new Set<number>();
+  const visitedFilters = new Map<string, Set<number> | null>();
+
+  const visit = (lookupName: string, inputFilter?: ReadonlySet<number>): GsubLookupSpec["kind"] => {
+    const lookup = byName.get(lookupName);
+    if (!lookup) {
+      throw new Error(`GSUB references unknown lookup "${lookupName}"`);
+    }
+    if (lookup.kind === "single") {
+      const pairs = singlePairs.get(lookup.name);
+      if (inputFilter === undefined) {
+        for (const [, toGid] of lookup.pairs) {
+          reachable.add(toGid);
+        }
+      } else if (pairs) {
+        for (const fromGid of inputFilter) {
+          const toGid = pairs.get(fromGid);
+          if (toGid !== undefined) {
+            reachable.add(toGid);
+          }
+        }
+      }
+      return "single";
+    }
+
+    const { skip, filter } = takeUncoveredFilter(visitedFilters, lookup.name, inputFilter);
+    if (skip) {
+      return "chain";
+    }
+    for (const rule of lookup.rules) {
+      if (rule.actions.length === 0) {
+        continue;
+      }
+      const pos0 = rule.input[0];
+      if (filter !== undefined && (!pos0 || !pos0.some((g) => filter.has(g)))) {
+        continue;
+      }
+      const mutatedPositions = new Set<number>();
+      let priorNestedChain = false;
+      for (const action of rule.actions) {
+        const rawInput = rule.input[action.sequenceIndex];
+        if (!rawInput) {
+          continue;
+        }
+        const useFilter = !priorNestedChain && !mutatedPositions.has(action.sequenceIndex);
+        const nextFilter = useFilter
+          ? new Set(
+              filter !== undefined && action.sequenceIndex === 0
+                ? rawInput.filter((g) => filter.has(g))
+                : rawInput,
+            )
+          : undefined;
+        if (visit(action.lookupName, nextFilter) === "chain") {
+          priorNestedChain = true;
+        }
+        mutatedPositions.add(action.sequenceIndex);
+      }
+    }
+    return "chain";
+  };
+
+  for (const feature of spec.features) {
+    for (const lookupName of feature.lookupNames) {
+      visit(lookupName, undefined);
+    }
+  }
+  return reachable;
+}

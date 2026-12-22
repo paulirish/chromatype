@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  collectReachableGsubOutputGids,
+  compileLanguagesToGsubSpec,
+  createGlyphAtlas,
+} from "../src/grammar/ir.ts";
+import { getLanguage, listLanguages } from "../src/grammar/languages/index.ts";
+import type { GsubSpec } from "../src/gsub-compiler.ts";
+import { patchFont } from "../src/index.ts";
+import {
+  extractTables,
+  getEmptyContourGlyphIds,
+  parseCmap,
+  readAdvanceWidths,
+} from "../src/sfnt.ts";
 import {
   CPAL_USABLE_WITH_DARK_BACKGROUND,
   CPAL_USABLE_WITH_LIGHT_BACKGROUND,
@@ -10,6 +26,9 @@ import {
   verifyGvarSync,
   verifySfntChecksums,
 } from "../src/shaper.ts";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const JETBRAINS_PATH = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
 
 describe("OpenType binary tables (dist/chromatype.ttf & dist/chromatype.woff2)", () => {
   it("emits dist/chromatype.ttf and dist/chromatype.woff2 with valid checksums and wOF2 signature", () => {
@@ -40,8 +59,8 @@ describe("OpenType binary tables (dist/chromatype.ttf & dist/chromatype.woff2)",
 
     assert.equal(colr.version, 0, `Expected COLR v0, got v${colr.version}`);
     assert.ok(
-      colr.baseGlyphRecords.length >= 90 * 8,
-      `Expected >=720 COLR glyphs, got ${colr.baseGlyphRecords.length}`,
+      colr.baseGlyphRecords.length >= 600 && colr.baseGlyphRecords.length < 900,
+      `Expected pruned 1-lang COLR glyph count in [600, 900), got ${colr.baseGlyphRecords.length}`,
     );
     assert.ok(colr.isSorted, "COLR BaseGlyphRecords MUST be sorted by glyphId ascending");
 
@@ -71,7 +90,7 @@ describe("OpenType binary tables (dist/chromatype.ttf & dist/chromatype.woff2)",
 
     for (let idx = 0; idx < 8; idx += 1) {
       const count = bucketCounts.get(idx) ?? 0;
-      assert.ok(count >= 90, `Palette index ${idx} has too few COLR glyphs: ${count}`);
+      assert.ok(count >= 20, `Palette index ${idx} has too few COLR glyphs: ${count}`);
     }
 
     const face = shaper.getFace();
@@ -183,5 +202,208 @@ describe("OpenType binary tables (dist/chromatype.ttf & dist/chromatype.woff2)",
       [],
       `Colored glyphs with non-monospace advance widths:\n${mismatches.join("\n")}`,
     );
+  });
+
+  it("collectReachableGsubOutputGids traces active features, nested chains, sequenceIndex > 0, and sequential mutations while ignoring dead lookups", () => {
+    const spec: GsubSpec = {
+      lookups: [
+        {
+          kind: "single",
+          name: "to_kw",
+          pairs: [
+            [10, 110],
+            [11, 111],
+            [12, 112],
+            [20, 120],
+          ],
+        },
+        {
+          kind: "single",
+          name: "step1",
+          pairs: [[30, 130]],
+        },
+        {
+          kind: "single",
+          name: "step2",
+          pairs: [
+            [130, 230],
+            [99, 299], // unreachable input; should NOT be emitted if step2 is filtered or mutated
+          ],
+        },
+        {
+          kind: "single",
+          name: "ss01_only",
+          pairs: [[40, 140]],
+        },
+        {
+          kind: "single",
+          name: "dead_single",
+          pairs: [[10, 199]],
+        },
+        {
+          kind: "chain",
+          name: "nested_chain",
+          rules: [
+            {
+              // pos 0 constrained to outer inputFilter [10]; pos 1 (gid 20) must NOT be filtered by pos 0!
+              input: [[10], [20]],
+              actions: [
+                { sequenceIndex: 0, lookupName: "to_kw" },
+                { sequenceIndex: 1, lookupName: "to_kw" },
+              ],
+            },
+            {
+              // Filtered out by outer chain rule's inputFilter ([10]) at pos 0
+              input: [[12]],
+              actions: [{ sequenceIndex: 0, lookupName: "to_kw" }],
+            },
+          ],
+        },
+        {
+          kind: "chain",
+          name: "sequential_same_pos",
+          rules: [
+            {
+              input: [[30]],
+              actions: [
+                { sequenceIndex: 0, lookupName: "step1" },
+                // Same sequenceIndex 0 after step1 mutated it: must retain step2's 130 -> 230 output
+                { sequenceIndex: 0, lookupName: "step2" },
+              ],
+            },
+          ],
+        },
+        {
+          kind: "chain",
+          name: "outer_chain",
+          rules: [
+            {
+              // ignore sub rule emits nothing
+              input: [[11]],
+              actions: [],
+            },
+            {
+              input: [[10]],
+              actions: [{ sequenceIndex: 0, lookupName: "nested_chain" }],
+            },
+          ],
+        },
+      ],
+      features: [
+        { tag: "calt", lookupNames: ["outer_chain", "sequential_same_pos"] },
+        { tag: "ss01", lookupNames: ["ss01_only"] },
+      ],
+    };
+
+    const reachable = collectReachableGsubOutputGids(spec);
+    for (const expected of [110, 120, 130, 140, 230]) {
+      assert.ok(reachable.has(expected), `Expected reachable gid ${expected}`);
+    }
+    assert.equal(reachable.has(111), false, "ignore sub rule must not emit 111");
+    assert.equal(reachable.has(112), false, "outer inputFilter must exclude 112");
+    assert.equal(reachable.has(199), false, "dead_single must not emit 199");
+  });
+
+  it("prunes unreachable COLR v0 entries while keeping every reachable GSUB output and strictly ascending baseGlyphIds", async () => {
+    const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const { tables } = extractTables(raw);
+    const cmap = parseCmap(tables.get("cmap") ?? new Uint8Array(0));
+    const { numGlyphs, advances } = readAdvanceWidths(tables);
+    for (const [, gid] of cmap) {
+      assert.ok(gid < numGlyphs, `cmap mapped out-of-range gid ${gid} >= ${numGlyphs}`);
+    }
+
+    const candidateBaseGids = new Set<number>([0]);
+    for (let cp = 0x20; cp <= 0x7e; cp += 1) {
+      const gid = cmap.get(cp);
+      if (gid !== undefined) {
+        candidateBaseGids.add(gid);
+      }
+    }
+    const emptyContourGids = getEmptyContourGlyphIds(tables, candidateBaseGids);
+
+    const allLangs = listLanguages();
+    const oneLang = await patchFont(raw, { languages: ["typescript"], includeWoff2: false });
+    const sevenLang = await patchFont(raw, {
+      languages: allLangs.map((l) => l.id),
+      includeWoff2: false,
+    });
+
+    assert.ok(
+      oneLang.stats.colrGlyphCount < sevenLang.stats.colrGlyphCount,
+      `Expected 1-lang COLR count (${oneLang.stats.colrGlyphCount}) < 7-lang (${sevenLang.stats.colrGlyphCount})`,
+    );
+
+    for (const [label, patched, langs] of [
+      ["1-lang", oneLang, [getLanguage("typescript")]],
+      ["7-lang", sevenLang, [...allLangs]],
+    ] as const) {
+      const atlas = createGlyphAtlas({
+        cmap,
+        advances,
+        emptyContourGids,
+        baseNumGlyphs: numGlyphs,
+        extraTransientSuffixes: langs.flatMap((l) => l.extraTransientSuffixes ?? []),
+        extraSingleCharStates: langs.flatMap((l) => l.extraSingleCharStates ?? []),
+      });
+      assert.ok(
+        patched.stats.colrGlyphCount < atlas.colrEntries.length,
+        `${label}: expected pruned COLR count (${patched.stats.colrGlyphCount}) < raw atlas count (${atlas.colrEntries.length})`,
+      );
+
+      const { spec } = compileLanguagesToGsubSpec(atlas, langs);
+      const reachable = collectReachableGsubOutputGids(spec);
+
+      const shaper = FontShaper.fromBytes(patched.ttf, label);
+      const colr = shaper.getColrTable();
+      assert.equal(colr.baseGlyphRecords.length, patched.stats.colrGlyphCount);
+      assert.equal(colr.isSorted, true, `${label}: COLR BaseGlyphRecords must be sorted ascending`);
+
+      const colrGidSet = new Set<number>();
+      let prev = -1;
+      for (const rec of colr.baseGlyphRecords) {
+        assert.ok(rec.glyphId > prev, `${label}: non-ascending COLR baseGlyphId ${rec.glyphId}`);
+        assert.ok(
+          rec.glyphId >= patched.stats.numGlyphsBefore &&
+            rec.glyphId < patched.stats.numGlyphsAfter,
+          `${label}: COLR baseGlyphId ${rec.glyphId} outside added glyph range`,
+        );
+        assert.ok(
+          reachable.has(rec.glyphId),
+          `${label}: COLR baseGlyphId ${rec.glyphId} is unreachable from GSUB`,
+        );
+        colrGidSet.add(rec.glyphId);
+        prev = rec.glyphId;
+      }
+
+      if (label === "1-lang") {
+        const unusedSemicolonKw = atlas.charVariant(";", "kw");
+        assert.equal(
+          colrGidSet.has(unusedSemicolonKw),
+          false,
+          `1-lang: unused variant ';'.kw (gid ${unusedSemicolonKw}) should be pruned from COLR`,
+        );
+      }
+
+      // Every non-empty sample line across all packed languages must shape with valid COLR buckets & uniform advance
+      for (let i = 0; i < langs.length; i += 1) {
+        const lang = langs[i];
+        assert.ok(lang);
+        const features = i === 0 ? ["+calt"] : ["-calt", `+ss${String(i).padStart(2, "0")}`];
+        let coloredCount = 0;
+        for (const line of lang.sampleCode.split("\n")) {
+          const check = shaper.shapeWithMonospaceCheck(line, features);
+          assert.equal(check.uniformAdvance, true, `${label}/${lang.id}: monospace violation`);
+          for (const ch of check.chars.filter((c) => c.bucket !== "plain")) {
+            coloredCount += 1;
+            assert.ok(
+              colrGidSet.has(ch.glyphId),
+              `${label}/${lang.id}: shaped colored glyph ${ch.glyphId} ('${ch.char}' -> ${ch.bucket}) missing from COLR`,
+            );
+          }
+        }
+        assert.ok(coloredCount > 0, `${label}/${lang.id}: expected colored glyphs in sampleCode`);
+      }
+    }
   });
 });
