@@ -168,7 +168,6 @@ pnpm run build:font           # Build default dist/chromatype.ttf + dist/chromat
 pnpm run preflight            # tsc --noEmit + Tier 2 oxlint/tsrs + oxfmt --check + node:test + Chrome E2E
 pnpm run benchmark -- --all   # HarfBuzz oracle accuracy scorecard across all 7 languages (99.2%–100%)
 pnpm run validate:corpus      # 5-tier validation across 17 static/variable/WOFF2 fonts + contact sheet
-pnpm run preview:render       # Render preview/demo.html (Dark + Light + <textarea>) via headless Chrome
 ```
 
 ## Known OpenType Limits

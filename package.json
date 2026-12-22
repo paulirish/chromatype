@@ -53,7 +53,6 @@
     "test:e2e": "node --test test/e2e/*.test.ts",
     "benchmark": "node scripts/benchmark.ts",
     "validate:corpus": "node scripts/validate-corpus.ts",
-    "preview:render": "node scripts/render-preview.ts",
     "preflight": "pnpm run typecheck && pnpm run lint && pnpm run fmt:check && pnpm run test:node && pnpm run test:e2e"
   },
   "dependencies": {
