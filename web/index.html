@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='5' width='4' height='14' rx='2' fill='%23ff7b72'/%3E%3Crect x='10' y='7' width='4' height='10' rx='2' fill='%233fb950'/%3E%3Crect x='17' y='3' width='4' height='18' rx='2' fill='%2358a6ff'/%3E%3C/svg%3E"
@@ -21,7 +21,9 @@
             <span class="brand-bar bar-fn"></span>
           </span>
           <span class="wordmark">ChromaType</span>
-          <span class="tagline">Bake zero-JS syntax highlighting into any monospace font</span>
+          <span class="tagline"
+            >Zero-JS syntax highlighting for the web — baked into any monospace font</span
+          >
         </div>
         <div class="header-links">
           <a
@@ -36,15 +38,21 @@
     </header>
 
     <main class="studio-shell">
-      <!-- LEFT RAIL: Input & Configuration -->
-      <aside class="control-rail" aria-label="Font configuration">
-        <!-- 1. Font Source -->
-        <section class="rail-section" aria-labelledby="heading-font">
-          <h2 id="heading-font" class="rail-heading">Font</h2>
+      <!-- Unified 3-Row Control Deck -->
+      <section class="control-deck" aria-label="Font configuration">
+        <!-- Row 1: Font Strip + Upload Slot -->
+        <div class="deck-row deck-row-font">
+          <span id="heading-font" class="deck-label">Font</span>
+          <div
+            id="font-preset-grid"
+            class="font-strip"
+            role="group"
+            aria-labelledby="heading-font"
+          ></div>
 
           <div
             id="dropzone"
-            class="dropzone"
+            class="dropzone-slot"
             data-state="preset"
             role="group"
             aria-label="Upload custom font"
@@ -55,227 +63,277 @@
               accept=".ttf,.woff2,font/ttf,font/woff2"
               hidden
             />
-            <div class="dropzone-main">
-              <div class="dropzone-copy">
-                <span class="dropzone-icon" aria-hidden="true">↑</span>
-                <div class="dropzone-text">
-                  <div id="dropzone-headline" class="dropzone-headline">Drop .ttf or .woff2</div>
-                  <div id="dropzone-subline" class="dropzone-subline">or use your own font</div>
-                </div>
-              </div>
-              <button id="choose-font-btn" type="button" class="btn btn-secondary btn-sm">
-                Browse
-              </button>
+            <span class="dropzone-icon" aria-hidden="true">↑</span>
+            <div class="dropzone-copy">
+              <span id="dropzone-headline" class="dropzone-headline">Drop .ttf / .woff2</span>
+              <span id="dropzone-subline" class="dropzone-subline" hidden></span>
             </div>
+            <button id="choose-font-btn" type="button" class="dropzone-action-btn" hidden>
+              Replace
+            </button>
+          </div>
+        </div>
 
-            <div id="dropzone-error" class="inline-alert inline-alert-danger" role="alert" hidden>
-              <p id="dropzone-error-text" class="inline-alert-text"></p>
-              <button id="dismiss-error-btn" type="button" class="btn-link">Dismiss</button>
-            </div>
-
+        <!-- Row 2: Theme Row (6 dual-polarity swatch tiles + More? popover) -->
+        <div class="deck-row deck-row-theme">
+          <span id="heading-theme" class="deck-label">Theme</span>
+          <div class="theme-row-wrap">
             <div
-              id="proportional-warning"
-              class="inline-alert inline-alert-warn"
-              role="alert"
-              hidden
+              id="theme-grid"
+              class="theme-row-grid"
+              role="radiogroup"
+              aria-labelledby="heading-theme"
+            ></div>
+            <button
+              id="theme-more-btn"
+              type="button"
+              class="theme-more-btn"
+              popovertarget="theme-more-popover"
+              aria-expanded="false"
+              title="Customize syntax colors in CSS or via the npm package"
             >
-              <p id="proportional-warning-text" class="inline-alert-text"></p>
-              <div class="inline-alert-actions">
-                <button id="patch-anyway-btn" type="button" class="btn btn-secondary btn-xs">
-                  Patch anyway
-                </button>
-                <button id="dismiss-warn-btn" type="button" class="btn-link">Dismiss</button>
-              </div>
+              More?
+            </button>
+            <div id="theme-more-popover" class="theme-more-popover" popover="auto">
+              <div class="popover-title">Custom color themes</div>
+              <p class="popover-copy">
+                Use the <code>chromatype</code> npm package to bake any palette into
+                <code>CPAL</code> v1, or override colors directly in CSS with
+                <code>@font-palette-values</code>.
+              </p>
+              <pre class="popover-code"><code>patchFont(bytes, {
+  darkColors: { kw: "#ff7b72", str: "#7ee787" },
+  lightColors: { kw: "#cf222e", str: "#116329" },
+});</code></pre>
+              <p class="popover-hint">
+                Palette indices: <code>0</code> comment · <code>1</code> string ·
+                <code>2</code> keyword · <code>3</code> number · <code>4</code> fn ·
+                <code>5</code> type · <code>6</code> operator · <code>7</code> decorator.
+              </p>
             </div>
           </div>
+        </div>
 
-          <div
-            id="font-preset-grid"
-            class="tile-grid"
-            role="group"
-            aria-label="Preset monospace fonts"
-          ></div>
-        </section>
-
-        <!-- 2. Languages -->
-        <section class="rail-section" aria-labelledby="heading-languages">
-          <h2 id="heading-languages" class="rail-heading">Languages</h2>
+        <!-- Row 3: Languages (Single row, shopping-cart + attached to each pill) -->
+        <div class="deck-row deck-row-langs">
+          <span id="heading-languages" class="deck-label">Languages</span>
           <div
             id="language-grid"
-            class="tile-grid"
+            class="lang-row"
             role="group"
-            aria-label="Languages to pack"
+            aria-labelledby="heading-languages"
           ></div>
-          <p id="lang-multi-hint" class="rail-hint" hidden>
-            First checked is default (<code>calt</code>); extras switch via <code>ss01+</code>.
-          </p>
-        </section>
+        </div>
 
-        <!-- 3. Curated Paired Themes -->
-        <section class="rail-section" aria-labelledby="heading-theme">
-          <h2 id="heading-theme" class="rail-heading">Theme</h2>
-          <div id="theme-grid" class="tile-grid" role="radiogroup" aria-label="Color theme"></div>
-        </section>
-      </aside>
+        <!-- Inline Dropzone Alerts (hidden unless error/proportional warning) -->
+        <div id="deck-alerts" class="deck-alerts" hidden>
+          <div id="dropzone-error" class="inline-alert inline-alert-danger" role="alert" hidden>
+            <p id="dropzone-error-text" class="inline-alert-text"></p>
+            <button id="dismiss-error-btn" type="button" class="btn-link">Dismiss</button>
+          </div>
 
-      <!-- RIGHT CANVAS: Live Preview & Unified Output Bar -->
+          <div id="proportional-warning" class="inline-alert inline-alert-warn" role="alert" hidden>
+            <p id="proportional-warning-text" class="inline-alert-text"></p>
+            <div class="inline-alert-actions">
+              <button id="patch-anyway-btn" type="button" class="btn btn-secondary btn-xs">
+                Patch anyway
+              </button>
+              <button id="dismiss-warn-btn" type="button" class="btn-link">Dismiss</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full-Width Hero Stage + Docked Output Bar -->
       <section
         id="studio-stage"
-        class="stage-column"
+        class="stage-card"
         data-build-state="loading"
         data-build-ms="0"
         aria-label="Live font preview"
       >
-        <div class="stage-card">
-          <div class="stage-toolbar">
-            <div class="toolbar-left">
-              <div
-                id="stage-lang-tabs"
-                class="segmented"
-                role="tablist"
-                aria-label="Preview language"
-                hidden
-              ></div>
-
-              <div class="sample-picker">
-                <label class="sr-only" for="sample-select">Code sample</label>
-                <select id="sample-select" class="select-compact" aria-label="Code sample"></select>
-                <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
-                  Reset
-                </button>
-              </div>
-            </div>
-
-            <div class="toolbar-right">
-              <span
-                id="compile-indicator"
-                class="compile-indicator"
-                role="status"
-                aria-live="polite"
-                hidden
-              >
-                Compiling…
-              </span>
-
-              <div class="segmented" role="group" aria-label="Preview polarity">
-                <button type="button" class="seg-btn" data-view="dark" aria-pressed="false">
-                  Dark
-                </button>
-                <button type="button" class="seg-btn" data-view="light" aria-pressed="false">
-                  Light
-                </button>
-                <button
-                  type="button"
-                  class="seg-btn seg-btn-split"
-                  data-view="split"
-                  aria-pressed="false"
-                >
-                  Split
-                </button>
-              </div>
-
-              <div class="size-stepper" role="group" aria-label="Preview font size">
-                <button
-                  id="size-dec-btn"
-                  type="button"
-                  class="stepper-btn"
-                  aria-label="Decrease font size"
-                >
-                  −
-                </button>
-                <span id="size-readout" class="stepper-value">13</span>
-                <button
-                  id="size-inc-btn"
-                  type="button"
-                  class="stepper-btn"
-                  aria-label="Increase font size"
-                >
-                  +
-                </button>
-              </div>
-            </div>
+        <div class="stage-toolbar">
+          <div class="toolbar-left">
+            <span id="editable-hint" class="specimen-claim">
+              &lt;textarea&gt; — 0 JS, 0 DOM spans. Type to test.
+            </span>
+            <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
+              Reset
+            </button>
           </div>
 
-          <div id="specimen-grid" class="specimen-grid" data-view="dark">
-            <div class="specimen-pane specimen-pane-dark">
-              <div class="pane-label">Dark</div>
-              <textarea
-                id="editor-dark"
-                class="specimen-editor"
-                spellcheck="false"
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="off"
-                aria-label="Live code editor (Dark palette)"
-              ></textarea>
-            </div>
+          <div class="toolbar-right">
+            <button
+              id="syntax-toggle-btn"
+              type="button"
+              class="xray-btn"
+              aria-pressed="true"
+              title="Toggle OpenType syntax highlighting (font-feature-settings) on/off without recompiling — proves colors come purely from the font"
+            >
+              Syntax (calt): On
+            </button>
 
-            <div class="specimen-pane specimen-pane-light">
-              <div class="pane-label">Light</div>
-              <textarea
-                id="editor-light"
-                class="specimen-editor"
-                spellcheck="false"
-                autocomplete="off"
-                autocorrect="off"
-                autocapitalize="off"
-                aria-label="Live code editor (Light palette)"
-              ></textarea>
+            <div class="segmented" role="group" aria-label="Preview palette">
+              <button
+                id="view-light-btn"
+                type="button"
+                class="seg-btn"
+                data-view="light"
+                aria-pressed="false"
+              >
+                Light
+              </button>
+              <button
+                id="view-dark-btn"
+                type="button"
+                class="seg-btn"
+                data-view="dark"
+                aria-pressed="true"
+              >
+                Dark
+              </button>
             </div>
+          </div>
+        </div>
 
-            <span id="editable-hint" class="editable-hint" aria-hidden="true">
-              Editable &lt;textarea&gt; · 0 JS
+        <div id="specimen-shell" class="specimen-shell" data-view="dark" data-hover-theme="false">
+          <textarea
+            id="editor"
+            class="specimen-editor"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            aria-label="Live code editor"
+          ></textarea>
+        </div>
+
+        <!-- Docked Output Bar -->
+        <div class="output-bar">
+          <div class="output-meta">
+            <span
+              id="compile-indicator"
+              class="compile-indicator"
+              data-state="compiling"
+              role="status"
+              aria-live="polite"
+            >
+              <span id="compile-indicator-text">Building…</span>
             </span>
           </div>
 
-          <!-- Unified Output Bar -->
-          <div class="output-bar">
-            <div class="output-meta">
-              <label class="sr-only" for="family-name-input">Output font family name</label>
-              <input
-                id="family-name-input"
-                class="family-inline-input"
-                type="text"
-                value="JetBrains Mono Chroma"
-                maxlength="64"
-                spellcheck="false"
-                title="Click to rename output font family"
-              />
-              <span id="size-summary" class="size-summary"></span>
-            </div>
-
-            <div class="output-actions">
-              <button id="copy-css-btn" type="button" class="btn btn-secondary btn-sm">
-                Copy CSS
+          <div class="output-actions">
+            <div class="split-btn">
+              <button
+                id="download-woff2-btn"
+                type="button"
+                class="btn btn-primary split-btn-main dl-cta-btn"
+                disabled
+              >
+                <span class="dl-cta-row-primary">
+                  <span id="download-woff2-label">Download Chroma’d .woff2</span>
+                  <span id="size-summary" class="dl-size-meta"></span>
+                </span>
+                <span id="download-family-label" class="dl-cta-row-family">Inconsolata Chroma</span>
               </button>
               <button
-                id="toggle-css-btn"
+                id="download-menu-trigger"
                 type="button"
-                class="btn btn-ghost btn-sm"
+                class="btn btn-primary split-btn-caret"
+                aria-label="More download formats"
+                aria-haspopup="menu"
                 aria-expanded="false"
-                aria-controls="css-drawer"
+                popovertarget="download-menu"
+                disabled
               >
-                CSS ▾
+                ▾
               </button>
-              <button id="download-ttf-btn" type="button" class="btn btn-secondary btn-sm" disabled>
-                .ttf
-              </button>
-              <button id="download-woff2-btn" type="button" class="btn btn-primary btn-sm" disabled>
-                Download .woff2
-              </button>
+              <div id="download-menu" class="download-menu" popover="auto">
+                <div focusgroup="menu nomemory" aria-labelledby="download-menu-trigger">
+                  <button id="download-woff2-item" type="button" class="menu-item">
+                    <span>Download .woff2</span>
+                    <span class="menu-item-meta">Web</span>
+                  </button>
+                  <button id="download-ttf-btn" type="button" class="menu-item">
+                    <span>Download .ttf</span>
+                    <span class="menu-item-meta">Raw</span>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div id="css-drawer" class="css-drawer" hidden>
-            <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
           </div>
         </div>
       </section>
+
+      <!-- Below the fold: Stretch-aligned CSS + Browser Compatibility Row -->
+      <div class="stage-info-grid">
+        <section class="info-card" aria-labelledby="heading-css">
+          <div class="info-card-header">
+            <div class="info-card-heading-group">
+              <h2 id="heading-css" class="info-card-title">Use in CSS</h2>
+              <span class="dogfood-badge">Highlighted by ChromaType</span>
+            </div>
+            <button id="copy-css-btn" type="button" class="btn btn-secondary btn-xs">Copy</button>
+          </div>
+          <div id="css-drawer" class="css-drawer">
+            <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
+          </div>
+        </section>
+
+        <section class="info-card info-card-compat" aria-labelledby="heading-how">
+          <div class="info-card-header">
+            <h2 id="heading-how" class="info-card-title">How it works</h2>
+          </div>
+          <div class="compat-body">
+            <ul class="how-list">
+              <li>
+                <strong><code>COLR</code> v0 + <code>CPAL</code> v1</strong> — adds zero-contour
+                color glyph variants that reuse your font’s original outlines with paired Dark &amp;
+                Light palettes.
+              </li>
+              <li>
+                <strong><code>GSUB</code> (<code>calt</code> / <code>ss01+</code>)</strong> —
+                contextual substitution rules run a finite-state lexer inside the browser’s text
+                shaper on every keystroke.
+              </li>
+              <li>
+                <strong>Limits</strong> — evaluated line-by-line (multi-line comments/templates
+                reset at newlines); TrueType (<code>.ttf</code>/<code>.woff2</code>) outlines only.
+              </li>
+            </ul>
+
+            <div class="compat-subsection">
+              <h3 id="heading-compat" class="compat-subheading">Where it works</h3>
+              <table class="compat-table" aria-labelledby="heading-compat">
+                <tbody>
+                  <tr>
+                    <th scope="row">Web browsers</th>
+                    <td class="compat-yes">Full</td>
+                    <td class="compat-note">
+                      Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
+                      <code>font-palette</code>)
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Terminals / IDEs</th>
+                    <td class="compat-no">Not ideal</td>
+                    <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="compat-privacy">
+              100% local in your browser — your fonts never leave this device.
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">
       <p>
-        100% local in your browser — your fonts never leave this device. Extending Heikki Lotvonen’s
+        Extending Heikki Lotvonen’s
         <a
           href="https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/"
           target="_blank"
@@ -300,6 +358,7 @@
       </div>
     </div>
 
+    <link rel="stylesheet" href="./label-fonts.css" />
     <script type="module" src="./app.js"></script>
   </body>
 </html>

@@ -1,11 +1,10 @@
 import { LANGUAGES } from "../src/grammar/languages/index.ts";
-import { getThemePreset, THEME_PRESETS } from "../src/grammar/themes.ts";
+import { COLORED_BUCKETS, getThemePreset, THEME_PRESETS } from "../src/grammar/themes.ts";
 import type { ColoredBucket, ThemePreset } from "../src/grammar/themes.ts";
 import type { PatchFontOptions, PatchFontStats } from "../src/index.ts";
 import type { WorkerRequest, WorkerResponse } from "./worker.ts";
 
-type ViewMode = "dark" | "light" | "split";
-type Polarity = "dark" | "light";
+type SpecimenPolarity = "light" | "dark";
 
 interface FontPreset {
   readonly id: string;
@@ -23,108 +22,79 @@ interface CodeSample {
 }
 
 const FALLBACK_FAMILY_NAME = "ChromaType Font";
-const MIN_FONT_SIZE = 11;
-const MAX_FONT_SIZE = 22;
-const COMPILE_INDICATOR_DELAY_MS = 120;
-const FAMILY_DEBOUNCE_MS = 120;
+const COMPILE_FLASH_MS = 550;
+const IDLE_WOFF2_DELAY_MS = 280;
+const DOWNLOAD_CTA_DEFAULT_LABEL = "Download Chroma’d .woff2";
 
-const SWATCH_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn", "type", "num", "cmt"];
+const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
 
 const FONT_PRESETS: readonly FontPreset[] = [
   {
-    id: "jetbrains-mono",
-    label: "JetBrains Mono",
-    fileName: "JetBrainsMono-Regular.ttf",
-    url: "./fonts/JetBrainsMono-Regular.ttf",
-    defaultFamily: "JetBrains Mono Chroma",
+    id: "inconsolata",
+    label: "Inconsolata",
+    fileName: "Inconsolata-Variable.woff2",
+    url: "./fonts/Inconsolata-Variable.woff2",
+    defaultFamily: "Inconsolata Chroma",
   },
   {
     id: "fira-code",
     label: "Fira Code",
-    fileName: "FiraCode-Variable.ttf",
-    url: "./fonts/FiraCode-Variable.ttf",
+    fileName: "FiraCode-Variable.woff2",
+    url: "./fonts/FiraCode-Variable.woff2",
     defaultFamily: "Fira Code Chroma",
+  },
+  {
+    id: "source-code-pro",
+    label: "Source Code Pro",
+    fileName: "SourceCodePro-Variable.woff2",
+    url: "./fonts/SourceCodePro-Variable.woff2",
+    defaultFamily: "Source Code Pro Chroma",
+  },
+  {
+    id: "jetbrains-mono",
+    label: "JetBrains Mono",
+    fileName: "JetBrainsMono-Regular.woff2",
+    url: "./fonts/JetBrainsMono-Regular.woff2",
+    defaultFamily: "JetBrains Mono Chroma",
   },
   {
     id: "ibm-plex-mono",
     label: "IBM Plex Mono",
-    fileName: "IBMPlexMono-Regular.ttf",
-    url: "./fonts/IBMPlexMono-Regular.ttf",
+    fileName: "IBMPlexMono-Regular.woff2",
+    url: "./fonts/IBMPlexMono-Regular.woff2",
     defaultFamily: "IBM Plex Mono Chroma",
   },
   {
     id: "roboto-mono",
     label: "Roboto Mono",
-    fileName: "RobotoMono-Variable.ttf",
-    url: "./fonts/RobotoMono-Variable.ttf",
+    fileName: "RobotoMono-Variable.woff2",
+    url: "./fonts/RobotoMono-Variable.woff2",
     defaultFamily: "Roboto Mono Chroma",
-  },
-  {
-    id: "source-code-pro",
-    label: "Source Code Pro",
-    fileName: "SourceCodePro-Variable.ttf",
-    url: "./fonts/SourceCodePro-Variable.ttf",
-    defaultFamily: "Source Code Pro Chroma",
-  },
-  {
-    id: "inconsolata",
-    label: "Inconsolata",
-    fileName: "Inconsolata-Variable.ttf",
-    url: "./fonts/Inconsolata-Variable.ttf",
-    defaultFamily: "Inconsolata Chroma",
   },
 ];
 
 const SAMPLES: readonly CodeSample[] = [
   {
-    id: "trace-cafe",
-    label: "trace.cafe (JS)",
-    languageId: "typescript",
-    code: [
-      "// 1. Open trace.cafe (popup or hidden <iframe>)",
-      "const origin = 'https://trace.cafe';",
-      "const win = window.open(origin);",
-      "",
-      "// 2. Wait for CAFEOPEN (or send 'PING' -> 'PONG'), then send a trace.",
-      "// Accepts a File/Blob (raw or .gz), ArrayBuffer, Uint8Array, JSON string, or object.",
-      "// ('VIEW' is also accepted instead of 'TRACE'.)",
-      "window.addEventListener('message', (e) => {",
-      "  if (e.origin !== origin) return;",
-      "  const msg = e.data?.msg ?? e.data;",
-      "  if (msg === 'CAFEOPEN') {",
-      "    win.postMessage({msg: 'TRACE', data: traceFile}, origin);",
-      "  } else if (msg === 'UPLOADCOMPLETE') {",
-      "    console.log('Trace opened in DevTools');",
-      "  }",
-      "});",
-    ].join("\n"),
-  },
-  {
     id: "ts-generics",
-    label: "TypeScript Generics",
+    label: "TypeScript",
     languageId: "typescript",
     code: [
-      'import type { Readable } from "node:stream";',
-      '/* Single-line block comment with "string" and 42 */',
-      '@Injectable("http-client")',
-      "export class ApiClient<T extends Record<string, unknown>> {",
-      '  private readonly baseUrl: string = "https://api.example.com/v2";',
-      "  public static retries: number = 3;",
-      "  async fetchUser(id: number, flags = 0x1F): Promise<UserResult<T>> {",
-      "    const limit = 1_000, ratio = 3.14, big = 10n, active = true;",
-      "    const url = `${this.baseUrl}/users/${id}?mode=fast`;",
+      'import type { Readable } from "node:stream"; // OpenType COLR + calt — zero runtime JS',
+      '@Injectable("http-client") /* Inline comment with "str" and 42 */',
+      "export class ApiClient<T extends object> {",
+      '  private readonly base = "https://api.example.com/v2";',
+      "  async fetchUser(id: number, flags = 0x1F, retries = 3): Promise<T> {",
+      "    const max = 1_000, ratio = 3.14, ok = true, url = `${this.base}/users/${id}`;",
       "    if (id <= 0 || Number.isNaN(flags)) throw new RangeError('Bad id');",
-      "    const res = await fetch(url, { method: 'GET' });",
-      "    const data = (await res.json()) as UserResult<T>;",
-      "    type Prop<U, K extends keyof U> = (x: U[K]) => Promise<boolean | never>;",
-      "    return data ?? null;",
+      '    const res = await fetch(url, { headers: { accept: "application/json" } });',
+      "    return (await res.json()) as T;",
       "  }",
       "}",
     ].join("\n"),
   },
   ...LANGUAGES.filter((lang) => lang.id !== "typescript").map((lang) => ({
     id: `${lang.id}-sample`,
-    label: `${lang.name} Sample`,
+    label: lang.name,
     languageId: lang.id,
     code: lang.sampleCode,
   })),
@@ -137,16 +107,14 @@ interface AppState {
   activeIsProportionalOverride: boolean;
   pendingProportionalFile: { fileName: string; bytes: ArrayBuffer } | null;
   familyName: string;
-  familyTouched: boolean;
   languages: string[];
   activePreviewLang: string;
   themeId: string;
-  viewMode: ViewMode;
-  appPolarity: Polarity;
-  fontSize: number;
+  hoveredThemeId: string | null;
+  viewMode: SpecimenPolarity;
+  syntaxEnabled: boolean;
   activeSampleId: string;
   sampleDirty: boolean;
-  cssOpen: boolean;
   nextRequestId: number;
   latestBuildId: number;
   lastCompiledBuildId: number;
@@ -156,9 +124,14 @@ interface AppState {
   pendingTtfAfterCompile: boolean;
   lastTtf: Uint8Array | null;
   lastWoff2: Uint8Array | null;
+  lastWoff2CompressMs: number | null;
+  baselineWoff2Bytes: number | null;
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
+  uiCssFontFace: FontFace | null;
+  uiCssRequestId: number;
+  uiCssFontKey: string | null;
   fontSwapCounter: number;
 }
 
@@ -174,8 +147,9 @@ const dom = {
   dropzone: getEl("dropzone", HTMLDivElement),
   fileInput: getEl("font-file-input", HTMLInputElement),
   chooseFontBtn: getEl("choose-font-btn", HTMLButtonElement),
-  dropzoneHeadline: getEl("dropzone-headline", HTMLDivElement),
-  dropzoneSubline: getEl("dropzone-subline", HTMLDivElement),
+  dropzoneHeadline: getEl("dropzone-headline", HTMLSpanElement),
+  dropzoneSubline: getEl("dropzone-subline", HTMLSpanElement),
+  deckAlerts: getEl("deck-alerts", HTMLDivElement),
   dropzoneError: getEl("dropzone-error", HTMLDivElement),
   dropzoneErrorText: getEl("dropzone-error-text", HTMLParagraphElement),
   dismissErrorBtn: getEl("dismiss-error-btn", HTMLButtonElement),
@@ -185,57 +159,52 @@ const dom = {
   dismissWarnBtn: getEl("dismiss-warn-btn", HTMLButtonElement),
   fontPresetGrid: getEl("font-preset-grid", HTMLDivElement),
   languageGrid: getEl("language-grid", HTMLDivElement),
-  langMultiHint: getEl("lang-multi-hint", HTMLParagraphElement),
   themeGrid: getEl("theme-grid", HTMLDivElement),
+  themeMoreBtn: getEl("theme-more-btn", HTMLButtonElement),
+  themeMorePopover: getEl("theme-more-popover", HTMLDivElement),
   studioStage: getEl("studio-stage", HTMLElement),
-  stageLangTabs: getEl("stage-lang-tabs", HTMLDivElement),
-  sampleSelect: getEl("sample-select", HTMLSelectElement),
   resetSampleBtn: getEl("reset-sample-btn", HTMLButtonElement),
-  compileIndicator: getEl("compile-indicator", HTMLSpanElement),
-  sizeDecBtn: getEl("size-dec-btn", HTMLButtonElement),
-  sizeIncBtn: getEl("size-inc-btn", HTMLButtonElement),
-  sizeReadout: getEl("size-readout", HTMLSpanElement),
-  specimenGrid: getEl("specimen-grid", HTMLDivElement),
-  editorDark: getEl("editor-dark", HTMLTextAreaElement),
-  editorLight: getEl("editor-light", HTMLTextAreaElement),
+  syntaxToggleBtn: getEl("syntax-toggle-btn", HTMLButtonElement),
+  viewLightBtn: getEl("view-light-btn", HTMLButtonElement),
+  viewDarkBtn: getEl("view-dark-btn", HTMLButtonElement),
+  specimenShell: getEl("specimen-shell", HTMLDivElement),
+  editor: getEl("editor", HTMLTextAreaElement),
   editableHint: getEl("editable-hint", HTMLSpanElement),
-  familyNameInput: getEl("family-name-input", HTMLInputElement),
+  compileIndicator: getEl("compile-indicator", HTMLSpanElement),
+  compileIndicatorText: getEl("compile-indicator-text", HTMLSpanElement),
+  downloadWoff2Label: getEl("download-woff2-label", HTMLSpanElement),
+  downloadFamilyLabel: getEl("download-family-label", HTMLSpanElement),
   sizeSummary: getEl("size-summary", HTMLSpanElement),
   copyCssBtn: getEl("copy-css-btn", HTMLButtonElement),
-  toggleCssBtn: getEl("toggle-css-btn", HTMLButtonElement),
   cssDrawer: getEl("css-drawer", HTMLDivElement),
   cssEmbedCode: getEl("css-embed-code", HTMLElement),
   downloadTtfBtn: getEl("download-ttf-btn", HTMLButtonElement),
   downloadWoff2Btn: getEl("download-woff2-btn", HTMLButtonElement),
+  downloadWoff2Item: getEl("download-woff2-item", HTMLButtonElement),
+  downloadMenuTrigger: getEl("download-menu-trigger", HTMLButtonElement),
+  downloadMenu: getEl("download-menu", HTMLDivElement),
   dragOverlay: getEl("drag-overlay", HTMLDivElement),
 };
 
-function shortLangLabel(langId: string): string {
-  const lang = LANGUAGES.find((l) => l.id === langId);
-  return lang ? lang.shortName : langId;
-}
-
-const initialPolarity: Polarity = window.matchMedia("(prefers-color-scheme: dark)").matches
-  ? "dark"
-  : "light";
+const hoverPaletteStyle = document.createElement("style");
+hoverPaletteStyle.id = "theme-hover-palette";
+document.head.append(hoverPaletteStyle);
 
 const state: AppState = {
-  activePresetId: FONT_PRESETS[0]?.id ?? "jetbrains-mono",
-  activeFileName: FONT_PRESETS[0]?.fileName ?? "JetBrainsMono-Regular.ttf",
-  activeFormat: "ttf",
+  activePresetId: FONT_PRESETS[0]?.id ?? "inconsolata",
+  activeFileName: FONT_PRESETS[0]?.fileName ?? "Inconsolata-Variable.woff2",
+  activeFormat: "woff2",
   activeIsProportionalOverride: false,
   pendingProportionalFile: null,
-  familyName: FONT_PRESETS[0]?.defaultFamily ?? "JetBrains Mono Chroma",
-  familyTouched: false,
+  familyName: FONT_PRESETS[0]?.defaultFamily ?? "Inconsolata Chroma",
   languages: ["typescript"],
   activePreviewLang: "typescript",
   themeId: "default",
-  viewMode: initialPolarity,
-  appPolarity: initialPolarity,
-  fontSize: 13,
-  activeSampleId: "trace-cafe",
+  hoveredThemeId: null,
+  viewMode: "dark",
+  syntaxEnabled: true,
+  activeSampleId: "ts-generics",
   sampleDirty: false,
-  cssOpen: false,
   nextRequestId: 1,
   latestBuildId: 0,
   lastCompiledBuildId: 0,
@@ -245,17 +214,22 @@ const state: AppState = {
   pendingTtfAfterCompile: false,
   lastTtf: null,
   lastWoff2: null,
+  lastWoff2CompressMs: null,
+  baselineWoff2Bytes: null,
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
+  uiCssFontFace: null,
+  uiCssRequestId: 0,
+  uiCssFontKey: null,
   fontSwapCounter: 0,
 };
 
 const presetFontCache = new Map<string, ArrayBuffer>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
-let compileDebounceTimer: number | null = null;
-let indicatorDelayTimer: number | null = null;
+let compileFlashTimer: number | null = null;
+let idleWoff2Timer: number | null = null;
 let dragDepth = 0;
 
 function formatKb(bytes: number): string {
@@ -278,43 +252,71 @@ function resolvedFamilyName(): string {
   return state.familyName.trim() || FALLBACK_FAMILY_NAME;
 }
 
+function langDisplayName(langId: string): string {
+  const lang = LANGUAGES.find((l) => l.id === langId);
+  return lang ? lang.name : langId;
+}
+
+function featureTagForLanguageIndex(index: number): string {
+  if (index === 0) {
+    return "calt";
+  }
+  return `ss${String(index).padStart(2, "0")}`;
+}
+
+function featureTagTooltip(tag: string): string {
+  if (tag === "calt") {
+    return 'OpenType "calt" (Contextual Alternates) — default language, active automatically when this font is used.';
+  }
+  return `OpenType "${tag}" (Stylistic Set) — packed in the same font. Activate in CSS with font-feature-settings: "calt" 0, "${tag}" 1.`;
+}
+
 function isCompilePending(): boolean {
-  return compileDebounceTimer !== null || state.activeCompileId !== null;
+  return state.activeCompileId !== null;
 }
 
-function clearCompileDebounce(): void {
-  if (compileDebounceTimer !== null) {
-    window.clearTimeout(compileDebounceTimer);
-    compileDebounceTimer = null;
+function clearIdleWoff2Timer(): void {
+  if (idleWoff2Timer !== null) {
+    window.clearTimeout(idleWoff2Timer);
+    idleWoff2Timer = null;
   }
 }
 
-function clearIndicatorTimer(): void {
-  if (indicatorDelayTimer !== null) {
-    window.clearTimeout(indicatorDelayTimer);
-    indicatorDelayTimer = null;
+function clearCompileFlashTimer(): void {
+  if (compileFlashTimer !== null) {
+    window.clearTimeout(compileFlashTimer);
+    compileFlashTimer = null;
   }
 }
 
-function scheduleCompilingIndicator(): void {
-  clearIndicatorTimer();
-  indicatorDelayTimer = window.setTimeout(() => {
-    indicatorDelayTimer = null;
-    if (state.activeCompileId !== null) {
-      dom.compileIndicator.textContent = "Compiling…";
-      dom.compileIndicator.dataset.state = "compiling";
-      dom.compileIndicator.hidden = false;
-    }
-  }, COMPILE_INDICATOR_DELAY_MS);
+function showCompilingIndicator(): void {
+  clearCompileFlashTimer();
+  dom.compileIndicator.dataset.state = "compiling";
+  dom.compileIndicator.dataset.flash = "false";
+  dom.compileIndicatorText.textContent = "Rebuilding…";
 }
 
-function hideCompileIndicator(): void {
-  clearIndicatorTimer();
-  dom.compileIndicator.hidden = true;
-  dom.compileIndicator.dataset.state = "idle";
+function showCompiledIndicator(elapsedMs: number): void {
+  clearCompileFlashTimer();
+  const rounded = Math.max(1, Math.round(elapsedMs));
+  dom.compileIndicator.dataset.state = "ready";
+  dom.compileIndicatorText.textContent = `Built in ${String(rounded)} ms`;
+  dom.compileIndicator.dataset.flash = "true";
+  compileFlashTimer = window.setTimeout(() => {
+    compileFlashTimer = null;
+    dom.compileIndicator.dataset.flash = "false";
+  }, COMPILE_FLASH_MS);
+}
+
+function showCompileErrorIndicator(): void {
+  clearCompileFlashTimer();
+  dom.compileIndicator.dataset.state = "error";
+  dom.compileIndicator.dataset.flash = "false";
+  dom.compileIndicatorText.textContent = "Build error";
 }
 
 function hideDropzoneAlerts(): void {
+  dom.deckAlerts.hidden = true;
   dom.dropzoneError.hidden = true;
   dom.dropzoneErrorText.textContent = "";
   dom.propWarning.hidden = true;
@@ -327,6 +329,7 @@ function showDropzoneError(message: string): void {
   state.pendingProportionalFile = null;
   dom.dropzoneErrorText.textContent = message;
   dom.dropzoneError.hidden = false;
+  dom.deckAlerts.hidden = false;
   dom.dropzone.dataset.state = "error";
 }
 
@@ -335,6 +338,7 @@ function showProportionalWarning(fileName: string, bytes: ArrayBuffer, message: 
   state.pendingProportionalFile = { fileName, bytes };
   dom.propWarningText.textContent = message;
   dom.propWarning.hidden = false;
+  dom.deckAlerts.hidden = false;
   dom.dropzone.dataset.state = "error";
 }
 
@@ -344,18 +348,20 @@ function renderDropzoneState(): void {
 
   if (isCustom) {
     dom.dropzoneHeadline.textContent = state.activeFileName;
-    dom.dropzoneSubline.textContent = `${state.activeFormat.toUpperCase()} · Custom font`;
+    dom.dropzoneSubline.textContent = state.activeFormat.toUpperCase();
     if (state.activeIsProportionalOverride) {
       const pill = document.createElement("span");
       pill.className = "prop-pill";
       pill.textContent = "Proportional";
       dom.dropzoneSubline.append(pill);
     }
-    dom.chooseFontBtn.textContent = "Replace";
+    dom.dropzoneSubline.hidden = false;
+    dom.chooseFontBtn.hidden = false;
   } else {
-    dom.dropzoneHeadline.textContent = "Drop .ttf or .woff2";
-    dom.dropzoneSubline.textContent = "or use your own font";
-    dom.chooseFontBtn.textContent = "Browse";
+    dom.dropzoneHeadline.textContent = "Drop .ttf / .woff2";
+    dom.dropzoneSubline.textContent = "";
+    dom.dropzoneSubline.hidden = true;
+    dom.chooseFontBtn.hidden = true;
   }
 }
 
@@ -364,22 +370,13 @@ function renderFontPresets(loadingPresetId: string | null = null): void {
   for (const preset of FONT_PRESETS) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "tile-btn";
+    btn.className = "font-strip-btn";
     btn.dataset.fontPreset = preset.id;
     btn.setAttribute("aria-pressed", String(state.activePresetId === preset.id));
     if (loadingPresetId === preset.id) {
       btn.dataset.loading = "true";
     }
-
-    const label = document.createElement("span");
-    label.className = "tile-label";
-    label.textContent = preset.label;
-
-    const dot = document.createElement("span");
-    dot.className = "font-tile-dot";
-    dot.setAttribute("aria-hidden", "true");
-
-    btn.append(label, dot);
+    btn.textContent = preset.label;
     btn.addEventListener("click", () => {
       void selectFontPreset(preset);
     });
@@ -387,55 +384,136 @@ function renderFontPresets(loadingPresetId: string | null = null): void {
   }
 }
 
-function featureTagForLanguageIndex(index: number): string {
-  if (index === 0) {
-    return "calt";
-  }
-  return `ss${String(index).padStart(2, "0")}`;
-}
-
 function renderLanguageGrid(): void {
   dom.languageGrid.replaceChildren();
+  const nextExtraTag = featureTagForLanguageIndex(state.languages.length);
+  const primaryLangName = langDisplayName(state.languages[0] ?? "typescript");
+
   for (const lang of LANGUAGES) {
     const idx = state.languages.indexOf(lang.id);
-    const checked = idx !== -1;
-    const isLastChecked = checked && state.languages.length === 1;
+    const packed = idx !== -1;
+    const isActivePreview = packed && state.activePreviewLang === lang.id;
+    const isSole = packed && state.languages.length === 1;
+    const tag = packed ? featureTagForLanguageIndex(idx) : null;
 
-    const label = document.createElement("label");
-    label.className = "lang-tile";
-    label.dataset.checked = String(checked);
-    label.dataset.langOption = lang.id;
+    const pill = document.createElement("div");
+    pill.className = "lang-pill";
+    pill.dataset.langOption = lang.id;
+    pill.dataset.packed = String(packed);
+    pill.dataset.activePreview = String(isActivePreview);
+    pill.dataset.sole = String(isSole);
 
-    const left = document.createElement("span");
-    left.className = "lang-tile-left";
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.id = `lang-${lang.id}-checkbox`;
-    input.checked = checked;
-    input.disabled = isLastChecked;
-    input.addEventListener("change", () => {
-      toggleLanguage(lang.id, input.checked);
-    });
-
-    const name = document.createElement("span");
-    name.className = "tile-label";
-    name.textContent = lang.shortName;
-
-    left.append(input, name);
-    label.append(left);
-
-    if (checked) {
-      const tag = document.createElement("span");
-      tag.className = "lang-tag";
-      tag.textContent = featureTagForLanguageIndex(idx);
-      label.append(tag);
+    const mainBtn = document.createElement("button");
+    mainBtn.type = "button";
+    mainBtn.className = "lang-pill-main";
+    mainBtn.dataset.langSelect = lang.id;
+    mainBtn.setAttribute("aria-pressed", String(isActivePreview));
+    if (packed && tag) {
+      mainBtn.title = isActivePreview
+        ? `Previewing ${lang.name} (${tag}). ${featureTagTooltip(tag)}`
+        : `Preview ${lang.name} (${tag}) in the editor. ${featureTagTooltip(tag)}`;
+    } else {
+      mainBtn.title = `Switch to ${lang.name} as the primary (calt) language, or click + to pack it alongside ${primaryLangName}.`;
     }
 
-    dom.languageGrid.append(label);
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = lang.shortName;
+    mainBtn.append(nameSpan);
+
+    if (packed && tag) {
+      const tagSpan = document.createElement("span");
+      tagSpan.className = "lang-pill-tag";
+      tagSpan.textContent = tag;
+      tagSpan.title = featureTagTooltip(tag);
+      mainBtn.append(tagSpan);
+    }
+
+    mainBtn.addEventListener("click", () => {
+      selectLanguagePrimaryOrPreview(lang.id);
+    });
+
+    const cartBtn = document.createElement("button");
+    cartBtn.type = "button";
+    cartBtn.className = "lang-pill-cart";
+    cartBtn.dataset.langCart = lang.id;
+    if (packed) {
+      cartBtn.textContent = "×";
+      cartBtn.setAttribute("aria-label", `Remove ${lang.name} from font pack`);
+      cartBtn.title = `Remove ${lang.name} from this font pack`;
+    } else {
+      cartBtn.textContent = "+";
+      cartBtn.setAttribute("aria-label", `Add ${lang.name} to font pack`);
+      cartBtn.title = `Pack ${lang.name} into this font as OpenType ${nextExtraTag} (Stylistic Set) — ship multiple languages in one .woff2`;
+    }
+    cartBtn.addEventListener("click", () => {
+      toggleLanguageInPack(lang.id, !packed);
+    });
+
+    pill.append(mainBtn, cartBtn);
+    dom.languageGrid.append(pill);
+  }
+}
+
+function buildThemeSwatch(preset: ThemePreset): HTMLSpanElement {
+  const swatch = document.createElement("span");
+  swatch.className = "theme-dual-swatch";
+  swatch.setAttribute("aria-hidden", "true");
+
+  const darkHalf = document.createElement("span");
+  darkHalf.className = "theme-swatch-half";
+  darkHalf.style.backgroundColor = preset.darkBg;
+  for (const bucket of SWATCH_BAR_BUCKETS) {
+    const bar = document.createElement("span");
+    bar.className = "theme-swatch-bar";
+    bar.style.backgroundColor = preset.dark[bucket];
+    darkHalf.append(bar);
   }
 
-  dom.langMultiHint.hidden = state.languages.length < 2;
+  const lightHalf = document.createElement("span");
+  lightHalf.className = "theme-swatch-half";
+  lightHalf.style.backgroundColor = preset.lightBg;
+  for (const bucket of SWATCH_BAR_BUCKETS) {
+    const bar = document.createElement("span");
+    bar.className = "theme-swatch-bar";
+    bar.style.backgroundColor = preset.light[bucket];
+    lightHalf.append(bar);
+  }
+
+  swatch.append(darkHalf, lightHalf);
+  return swatch;
+}
+
+function applyThemeSurfaces(preset: ThemePreset): void {
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty("--pane-bg-dark", preset.darkBg);
+  rootStyle.setProperty("--pane-fg-dark", preset.darkFg);
+  rootStyle.setProperty("--pane-bg-light", preset.lightBg);
+  rootStyle.setProperty("--pane-fg-light", preset.lightFg);
+}
+
+function applyThemeHoverPreview(themeId: string | null): void {
+  state.hoveredThemeId = themeId;
+  if (!themeId || themeId === state.themeId || !state.activeFontFace) {
+    hoverPaletteStyle.textContent = "";
+    dom.specimenShell.dataset.hoverTheme = "false";
+    applyThemeSurfaces(getThemePreset(state.themeId));
+    return;
+  }
+
+  const preset = getThemePreset(themeId);
+  const colors = state.viewMode === "dark" ? preset.dark : preset.light;
+  const overrides = COLORED_BUCKETS.map((bucket, idx) => `${String(idx)} ${colors[bucket]}`).join(
+    ", ",
+  );
+  hoverPaletteStyle.textContent = [
+    "@font-palette-values --chromatype-hover {",
+    `  font-family: "${state.activeFontFace.family}";`,
+    `  base-palette: ${state.viewMode === "dark" ? "0" : "1"};`,
+    `  override-colors: ${overrides};`,
+    "}",
+  ].join("\n");
+  applyThemeSurfaces(preset);
+  dom.specimenShell.dataset.hoverTheme = "true";
 }
 
 function renderThemeGrid(): void {
@@ -444,28 +522,27 @@ function renderThemeGrid(): void {
     const selected = preset.id === state.themeId;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "tile-btn theme-tile";
+    btn.className = "theme-chip";
     btn.setAttribute("role", "radio");
     btn.dataset.preset = preset.id;
     btn.setAttribute("aria-checked", String(selected));
+    btn.title = `${preset.name} — hover to preview live, click to bake into CPAL v1`;
 
-    const label = document.createElement("span");
-    label.className = "tile-label";
-    label.textContent = preset.name;
+    const name = document.createElement("span");
+    name.className = "theme-chip-name";
+    name.textContent = preset.name;
 
-    const swatches = document.createElement("span");
-    swatches.className = "theme-swatches";
-    swatches.setAttribute("aria-hidden", "true");
-    const colors = state.appPolarity === "dark" ? preset.dark : preset.light;
-    for (const bucket of SWATCH_BUCKETS) {
-      const dot = document.createElement("span");
-      dot.className = "swatch-dot";
-      dot.style.backgroundColor = colors[bucket];
-      swatches.append(dot);
-    }
-
-    btn.append(label, swatches);
+    btn.append(buildThemeSwatch(preset), name);
+    btn.addEventListener("mouseenter", () => {
+      applyThemeHoverPreview(preset.id);
+    });
+    btn.addEventListener("mouseleave", () => {
+      if (state.hoveredThemeId === preset.id) {
+        applyThemeHoverPreview(null);
+      }
+    });
     btn.addEventListener("click", () => {
+      applyThemeHoverPreview(null);
       if (state.themeId === preset.id) {
         return;
       }
@@ -478,38 +555,15 @@ function renderThemeGrid(): void {
   }
 }
 
-function applyThemeSurfaces(preset: ThemePreset): void {
-  const rootStyle = document.documentElement.style;
-  rootStyle.setProperty("--pane-bg-dark", preset.darkBg);
-  rootStyle.setProperty("--pane-fg-dark", preset.darkFg);
-  rootStyle.setProperty("--pane-bg-light", preset.lightBg);
-  rootStyle.setProperty("--pane-fg-light", preset.lightFg);
-}
-
-function applyViewMode(mode: ViewMode): void {
-  state.viewMode = mode;
-  dom.specimenGrid.dataset.view = mode;
-  if (mode === "dark" || mode === "light") {
-    state.appPolarity = mode;
-    document.documentElement.dataset.theme = mode;
-  } else {
-    document.documentElement.dataset.theme = state.appPolarity;
-  }
-
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
-    btn.setAttribute("aria-pressed", String(btn.dataset.view === mode));
-  }
-  renderThemeGrid();
-}
-
-function applyFontSize(size: number): void {
-  const clamped = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
-  state.fontSize = clamped;
-  dom.sizeReadout.textContent = String(clamped);
-  document.documentElement.style.setProperty("--preview-font-size", `${String(clamped)}px`);
+function activeFeatureTag(): string {
+  const idx = state.languages.indexOf(state.activePreviewLang);
+  return featureTagForLanguageIndex(idx >= 0 ? idx : 0);
 }
 
 function activeFeatureCssValue(): string {
+  if (!state.syntaxEnabled) {
+    return '"calt" 0';
+  }
   const idx = state.languages.indexOf(state.activePreviewLang);
   if (idx <= 0) {
     return '"calt" 1';
@@ -518,53 +572,25 @@ function activeFeatureCssValue(): string {
   return `"calt" 0, "${tag}" 1`;
 }
 
-function renderStageLanguageTabs(): void {
-  dom.stageLangTabs.replaceChildren();
-  if (state.languages.length < 2) {
-    dom.stageLangTabs.hidden = true;
-    document.documentElement.style.setProperty("--preview-features", activeFeatureCssValue());
-    return;
-  }
+function renderStageHeaderState(): void {
+  const tag = activeFeatureTag();
+  const cssVal = activeFeatureCssValue();
 
-  dom.stageLangTabs.hidden = false;
-  state.languages.forEach((langId, idx) => {
-    const selected = langId === state.activePreviewLang;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "seg-btn";
-    btn.setAttribute("role", "tab");
-    btn.dataset.langTab = langId;
-    btn.setAttribute("aria-selected", String(selected));
+  dom.syntaxToggleBtn.setAttribute("aria-pressed", String(state.syntaxEnabled));
+  dom.syntaxToggleBtn.textContent = `Syntax (${tag}): ${state.syntaxEnabled ? "On" : "Off"}`;
+  dom.syntaxToggleBtn.title = `font-feature-settings: ${cssVal} — toggle OpenType syntax highlighting on/off without recompiling`;
 
-    const name = document.createElement("span");
-    name.textContent = shortLangLabel(langId);
-
-    const tag = document.createElement("span");
-    tag.className = "seg-tag";
-    tag.textContent = featureTagForLanguageIndex(idx);
-
-    btn.append(name, tag);
-    btn.addEventListener("click", () => {
-      selectPreviewLanguage(langId);
-    });
-    dom.stageLangTabs.append(btn);
-    if (selected) {
-      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  });
-
-  document.documentElement.style.setProperty("--preview-features", activeFeatureCssValue());
+  document.documentElement.style.setProperty("--preview-features", cssVal);
 }
 
-function populateSampleSelect(): void {
-  dom.sampleSelect.replaceChildren();
-  for (const sample of SAMPLES) {
-    const opt = document.createElement("option");
-    opt.value = sample.id;
-    opt.textContent = sample.label;
-    dom.sampleSelect.append(opt);
+function applyViewMode(mode: SpecimenPolarity): void {
+  state.viewMode = mode;
+  dom.specimenShell.dataset.view = mode;
+  dom.viewLightBtn.setAttribute("aria-pressed", String(mode === "light"));
+  dom.viewDarkBtn.setAttribute("aria-pressed", String(mode === "dark"));
+  if (state.hoveredThemeId) {
+    applyThemeHoverPreview(state.hoveredThemeId);
   }
-  dom.sampleSelect.value = state.activeSampleId;
 }
 
 function loadSample(sampleId: string): void {
@@ -574,38 +600,87 @@ function loadSample(sampleId: string): void {
   }
   state.activeSampleId = sample.id;
   state.sampleDirty = false;
-  dom.sampleSelect.value = sample.id;
   dom.resetSampleBtn.hidden = true;
-  dom.editorDark.value = sample.code;
-  dom.editorLight.value = sample.code;
+  dom.editor.value = sample.code;
 }
 
-function selectPreviewLanguage(langId: string): void {
-  if (!state.languages.includes(langId)) {
-    return;
-  }
-  state.activePreviewLang = langId;
-  renderStageLanguageTabs();
-
+function loadSampleForLanguage(langId: string): void {
   const matchingSample = SAMPLES.find((s) => s.languageId === langId);
   if (matchingSample && !state.sampleDirty) {
     loadSample(matchingSample.id);
   }
 }
 
+function selectLanguagePrimaryOrPreview(langId: string): void {
+  if (state.languages.includes(langId)) {
+    state.activePreviewLang = langId;
+    loadSampleForLanguage(langId);
+    renderLanguageGrid();
+    renderStageHeaderState();
+    return;
+  }
+
+  // Single-click on an unpacked language switches directly to that language as primary calt
+  state.languages = [langId];
+  state.activePreviewLang = langId;
+  loadSampleForLanguage(langId);
+  renderLanguageGrid();
+  renderStageHeaderState();
+  triggerCompile();
+}
+
+function toggleLanguageInPack(langId: string, add: boolean): void {
+  if (add) {
+    if (!state.languages.includes(langId)) {
+      state.languages = [...state.languages, langId];
+    }
+    state.activePreviewLang = langId;
+    loadSampleForLanguage(langId);
+  } else {
+    if (state.languages.length <= 1) {
+      return;
+    }
+    state.languages = state.languages.filter((id) => id !== langId);
+    if (!state.languages.includes(state.activePreviewLang)) {
+      state.activePreviewLang = state.languages[0] ?? "typescript";
+      loadSampleForLanguage(state.activePreviewLang);
+    }
+  }
+
+  renderLanguageGrid();
+  renderStageHeaderState();
+  triggerCompile();
+}
+
 function renderSizeSummary(): void {
+  dom.downloadFamilyLabel.textContent = resolvedFamilyName();
   if (!state.lastTtf || !state.lastStats) {
     dom.sizeSummary.textContent = "";
+    dom.downloadWoff2Btn.title = "";
     return;
   }
+  const buildMs = Math.max(1, Math.round(state.lastStats.elapsedMs));
   if (state.lastWoff2) {
-    dom.sizeSummary.textContent = `${formatKb(state.lastWoff2.byteLength)} WOFF2`;
+    const outKb = Math.round(state.lastWoff2.byteLength / 1024);
+    if (state.baselineWoff2Bytes && state.baselineWoff2Bytes > 0) {
+      const baseKb = Math.round(state.baselineWoff2Bytes / 1024);
+      const deltaKb = Math.round((state.lastWoff2.byteLength - state.baselineWoff2Bytes) / 1024);
+      const visibleDelta = deltaKb <= 0 ? "~0 KB" : `+${String(deltaKb)} KB`;
+      const exactDelta = deltaKb === 0 ? "±0 KB" : `${deltaKb > 0 ? "+" : ""}${String(deltaKb)} KB`;
+      dom.sizeSummary.textContent = `${String(outKb)} KB (${visibleDelta})`;
+      const compressPart =
+        state.lastWoff2CompressMs !== null
+          ? ` · WOFF2 compressed in ${String(Math.round(state.lastWoff2CompressMs))} ms`
+          : "";
+      dom.downloadWoff2Btn.title = `Baseline: ${String(baseKb)} KB WOFF2 → With syntax tables: ${String(outKb)} KB WOFF2 (${exactDelta}) · OpenType tables built in ${String(buildMs)} ms${compressPart}`;
+      return;
+    }
+    dom.sizeSummary.textContent = `${String(outKb)} KB`;
+    dom.downloadWoff2Btn.title = `OpenType tables built in ${String(buildMs)} ms`;
     return;
   }
-  const ttfBytes = state.lastTtf.byteLength;
-  const delta = ttfBytes - state.lastSourceBytes;
-  const sign = delta >= 0 ? "+" : "";
-  dom.sizeSummary.textContent = `${formatKb(ttfBytes)} TTF (${sign}${formatKb(delta)})`;
+  dom.sizeSummary.textContent = "…";
+  dom.downloadWoff2Btn.title = `Compressing WOFF2 from ${formatKb(state.lastTtf.byteLength)} TTF`;
 }
 
 function renderEmbedCss(): void {
@@ -622,11 +697,8 @@ function renderEmbedCss(): void {
     "",
     ":root {",
     "  color-scheme: light dark;",
-    "  --code-palette: light;",
-    "",
-    "  @media (prefers-color-scheme: dark) {",
-    "    --code-palette: dark;",
-    "  }",
+    "  --code-palette: dark;",
+    "  @media (prefers-color-scheme: light) { --code-palette: light; }",
     "}",
     "",
     "pre, code, textarea {",
@@ -645,11 +717,75 @@ function renderEmbedCss(): void {
         return;
       }
       const tag = featureTagForLanguageIndex(idx);
-      lines.push(`code.lang-${langId} {`, `  font-feature-settings: "calt" 0, "${tag}" 1;`, "}");
+      lines.push(`code.lang-${langId} { font-feature-settings: "calt" 0, "${tag}" 1; }`);
     });
   }
 
   dom.cssEmbedCode.textContent = lines.join("\n");
+  syncCssDrawerHighlighting();
+}
+
+function syncCssDrawerHighlighting(): void {
+  const cssIdx = state.languages.indexOf("css");
+  if (cssIdx !== -1) {
+    const tag = featureTagForLanguageIndex(cssIdx);
+    const features = cssIdx === 0 ? '"calt" 1' : `"calt" 0, "${tag}" 1`;
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      "var(--preview-font-family)",
+    );
+    document.documentElement.style.setProperty("--css-preview-features", features);
+    return;
+  }
+
+  const wantKey = `${state.activePresetId ?? state.activeFileName}:${state.themeId}`;
+  if (state.uiCssFontFace && state.uiCssFontKey === wantKey) {
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      `"${state.uiCssFontFace.family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
+    );
+    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
+    return;
+  }
+
+  if (state.lastTtf === null) {
+    return;
+  }
+
+  const id = state.nextRequestId;
+  state.nextRequestId += 1;
+  state.uiCssRequestId = id;
+  state.uiCssFontKey = wantKey;
+  const req: WorkerRequest = { type: "compile-ui-css", id, theme: state.themeId };
+  worker.postMessage(req);
+}
+
+async function applyUiCssFont(
+  msg: Extract<WorkerResponse, { type: "ui-css-ready" }>,
+): Promise<void> {
+  if (msg.id !== state.uiCssRequestId) {
+    return;
+  }
+  state.fontSwapCounter += 1;
+  const family = `ChromaTypeUiCss_${String(state.fontSwapCounter)}`;
+  const face = new FontFace(family, new Uint8Array(msg.ttf));
+  await face.load();
+  if (msg.id !== state.uiCssRequestId) {
+    return;
+  }
+  document.fonts.add(face);
+  const prev = state.uiCssFontFace;
+  state.uiCssFontFace = face;
+  if (prev) {
+    document.fonts.delete(prev);
+  }
+  if (!state.languages.includes("css")) {
+    document.documentElement.style.setProperty(
+      "--css-preview-font-family",
+      `"${family}", ui-monospace, SFMono-Regular, Menlo, monospace`,
+    );
+    document.documentElement.style.setProperty("--css-preview-features", '"calt" 1');
+  }
 }
 
 function buildPatchOptions(): PatchFontOptions {
@@ -663,15 +799,17 @@ function buildPatchOptions(): PatchFontOptions {
 }
 
 function triggerCompile(): void {
-  clearCompileDebounce();
+  clearIdleWoff2Timer();
   const id = state.nextRequestId;
   state.nextRequestId += 1;
   state.latestBuildId = id;
   state.activeCompileId = id;
   state.lastWoff2 = null;
+  state.lastWoff2CompressMs = null;
   state.pendingWoff2BuildId = null;
   dom.studioStage.dataset.buildState = "compiling";
-  scheduleCompilingIndicator();
+  showCompilingIndicator();
+  renderSizeSummary();
   renderEmbedCss();
 
   const req: WorkerRequest = {
@@ -682,13 +820,14 @@ function triggerCompile(): void {
   worker.postMessage(req);
 }
 
-function scheduleDebouncedCompile(delayMs: number): void {
-  clearCompileDebounce();
-  compileDebounceTimer = window.setTimeout(() => {
-    compileDebounceTimer = null;
-    triggerCompile();
-  }, delayMs);
+interface PendingLoadMeta {
+  presetId: string | null;
+  fileName: string;
+  rawBytes: ArrayBuffer;
+  allowProportional: boolean;
 }
+
+const pendingLoadMeta = new Map<number, PendingLoadMeta>();
 
 function loadFontBuffer(
   fileName: string,
@@ -696,27 +835,29 @@ function loadFontBuffer(
   opts: {
     presetId: string | null;
     defaultFamily?: string;
+    baselineWoff2Bytes?: number;
     allowProportional?: boolean;
   },
 ): void {
-  // COV-R3: Cancel any stale debounced compile before loading a new font source
-  clearCompileDebounce();
+  clearIdleWoff2Timer();
 
   const id = state.nextRequestId;
   state.nextRequestId += 1;
   state.latestBuildId = id;
   state.activeCompileId = id;
   state.lastWoff2 = null;
+  state.lastWoff2CompressMs = null;
+  state.baselineWoff2Bytes = opts.baselineWoff2Bytes ?? null;
   state.pendingWoff2BuildId = null;
 
   const isProportionalOverride = opts.allowProportional ?? false;
-  if (!state.familyTouched && opts.defaultFamily) {
+  if (opts.defaultFamily) {
     state.familyName = opts.defaultFamily;
-    dom.familyNameInput.value = state.familyName;
+    dom.downloadFamilyLabel.textContent = state.familyName;
   }
 
   dom.studioStage.dataset.buildState = "compiling";
-  scheduleCompilingIndicator();
+  showCompilingIndicator();
 
   const transferBytes = bytes.slice(0);
   const req: WorkerRequest = {
@@ -724,8 +865,9 @@ function loadFontBuffer(
     id,
     fileName,
     bytes: transferBytes,
+    baselineWoff2Bytes: opts.baselineWoff2Bytes,
     options: {
-      familyName: opts.presetId === null && !state.familyTouched ? undefined : resolvedFamilyName(),
+      familyName: opts.presetId === null ? undefined : resolvedFamilyName(),
       languages: [...state.languages],
       theme: state.themeId,
       includeWoff2: false,
@@ -742,15 +884,6 @@ function loadFontBuffer(
 
   worker.postMessage(req, [transferBytes]);
 }
-
-interface PendingLoadMeta {
-  presetId: string | null;
-  fileName: string;
-  rawBytes: ArrayBuffer;
-  allowProportional: boolean;
-}
-
-const pendingLoadMeta = new Map<number, PendingLoadMeta>();
 
 async function selectFontPreset(preset: FontPreset): Promise<void> {
   hideDropzoneAlerts();
@@ -774,10 +907,8 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
 
   state.activePresetId = preset.id;
   state.activeIsProportionalOverride = false;
-  if (!state.familyTouched) {
-    state.familyName = preset.defaultFamily;
-    dom.familyNameInput.value = state.familyName;
-  }
+  state.familyName = preset.defaultFamily;
+  dom.downloadFamilyLabel.textContent = state.familyName;
   renderFontPresets(null);
   renderDropzoneState();
   loadFontBuffer(preset.fileName, cached, {
@@ -786,76 +917,85 @@ async function selectFontPreset(preset: FontPreset): Promise<void> {
   });
 }
 
-function toggleLanguage(langId: string, checked: boolean): void {
-  if (checked) {
-    if (!state.languages.includes(langId)) {
-      state.languages = [...state.languages, langId];
-    }
-    state.activePreviewLang = langId;
-    const matchingSample = SAMPLES.find((s) => s.languageId === langId);
-    if (matchingSample && !state.sampleDirty) {
-      loadSample(matchingSample.id);
-    }
-  } else {
-    if (state.languages.length <= 1) {
-      return;
-    }
-    state.languages = state.languages.filter((id) => id !== langId);
-    if (!state.languages.includes(state.activePreviewLang)) {
-      state.activePreviewLang = state.languages[0] ?? "typescript";
-      const matchingSample = SAMPLES.find((s) => s.languageId === state.activePreviewLang);
-      if (matchingSample && !state.sampleDirty) {
-        loadSample(matchingSample.id);
-      }
-    }
-  }
-
-  renderLanguageGrid();
-  renderStageLanguageTabs();
-  triggerCompile();
-}
-
 function triggerFileDownload(bytes: Uint8Array, fileName: string, mime: string): void {
   const blob = new Blob([bytes.slice().buffer], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
+  link.hidden = true;
+  document.body.append(link);
   link.click();
+  link.remove();
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 5_000);
 }
 
-function requestWoff2Export(): void {
+interface Woff2ExportMeta {
+  buildId: number;
+  triggerDownload: boolean;
+}
+
+const woff2ExportMeta = new Map<number, Woff2ExportMeta>();
+
+function requestWoff2Export(triggerDownload = true): void {
   if (!state.lastTtf) {
     return;
   }
+  clearIdleWoff2Timer();
   if (state.lastWoff2) {
-    triggerFileDownload(
-      state.lastWoff2,
-      `${slugifyFileName(resolvedFamilyName())}.woff2`,
-      "font/woff2",
-    );
+    if (triggerDownload) {
+      triggerFileDownload(
+        state.lastWoff2,
+        `${slugifyFileName(resolvedFamilyName())}.woff2`,
+        "font/woff2",
+      );
+    }
     return;
   }
   if (state.pendingWoff2BuildId !== null) {
+    if (triggerDownload) {
+      for (const meta of woff2ExportMeta.values()) {
+        if (meta.buildId === state.pendingWoff2BuildId) {
+          meta.triggerDownload = true;
+        }
+      }
+      dom.downloadWoff2Btn.disabled = true;
+      dom.downloadWoff2Label.textContent = "Compressing…";
+    }
     return;
   }
 
   state.pendingWoff2BuildId = state.lastCompiledBuildId;
-  dom.downloadWoff2Btn.disabled = true;
-  dom.downloadWoff2Btn.textContent = "Compressing…";
+  if (triggerDownload) {
+    dom.downloadWoff2Btn.disabled = true;
+    dom.downloadWoff2Label.textContent = "Compressing…";
+  }
 
   const id = state.nextRequestId;
   state.nextRequestId += 1;
-  woff2ExportToBuildId.set(id, state.lastCompiledBuildId);
+  woff2ExportMeta.set(id, { buildId: state.lastCompiledBuildId, triggerDownload });
   const ttfCopy = state.lastTtf.slice().buffer;
   const req: WorkerRequest = { type: "export-woff2", id, ttf: ttfCopy };
   worker.postMessage(req, [ttfCopy]);
 }
 
-const woff2ExportToBuildId = new Map<number, number>();
+function scheduleBackgroundWoff2(): void {
+  clearIdleWoff2Timer();
+  const targetBuildId = state.lastCompiledBuildId;
+  idleWoff2Timer = window.setTimeout(() => {
+    idleWoff2Timer = null;
+    if (
+      state.lastCompiledBuildId === targetBuildId &&
+      !isCompilePending() &&
+      state.lastWoff2 === null &&
+      state.pendingWoff2BuildId === null
+    ) {
+      requestWoff2Export(false);
+    }
+  }, IDLE_WOFF2_DELAY_MS);
+}
 
 async function applyCompiledResult(
   msg: Extract<WorkerResponse, { type: "compiled" }>,
@@ -867,7 +1007,6 @@ async function applyCompiledResult(
     return;
   }
 
-  // COV-R3: Always clear stale dropzone error/warning alerts on a successful compile
   hideDropzoneAlerts();
 
   const ttfBytes = new Uint8Array(msg.ttf);
@@ -890,15 +1029,18 @@ async function applyCompiledResult(
   if (prevFace) {
     document.fonts.delete(prevFace);
   }
+  if (state.hoveredThemeId) {
+    applyThemeHoverPreview(state.hoveredThemeId);
+  }
 
   if (loadMeta) {
     state.activePresetId = loadMeta.presetId;
     state.activeFileName = loadMeta.fileName;
     state.activeFormat = msg.stats.inputFormat;
     state.activeIsProportionalOverride = loadMeta.allowProportional;
-    if (loadMeta.presetId === null && !state.familyTouched) {
+    if (loadMeta.presetId === null) {
       state.familyName = msg.stats.familyName;
-      dom.familyNameInput.value = state.familyName;
+      dom.downloadFamilyLabel.textContent = state.familyName;
     }
     renderFontPresets(null);
     renderDropzoneState();
@@ -910,25 +1052,26 @@ async function applyCompiledResult(
   state.lastCompiledBuildId = msg.id;
   state.activeCompileId = null;
 
-  hideCompileIndicator();
+  showCompiledIndicator(msg.stats.elapsedMs);
   dom.studioStage.dataset.buildState = "ready";
   dom.studioStage.dataset.buildMs = String(Math.round(msg.stats.elapsedMs));
   dom.downloadTtfBtn.disabled = false;
   dom.downloadWoff2Btn.disabled = false;
+  dom.downloadMenuTrigger.disabled = false;
 
   renderSizeSummary();
   renderEmbedCss();
 
-  // Flush any downloads deferred while this compile was running (COV-R2)
   if (state.pendingTtfAfterCompile) {
     state.pendingTtfAfterCompile = false;
-    dom.downloadTtfBtn.textContent = ".ttf";
     triggerFileDownload(ttfBytes, `${slugifyFileName(resolvedFamilyName())}.ttf`, "font/ttf");
   }
 
   if (state.pendingWoff2AfterCompile) {
     state.pendingWoff2AfterCompile = false;
-    requestWoff2Export();
+    requestWoff2Export(true);
+  } else {
+    scheduleBackgroundWoff2();
   }
 }
 
@@ -938,31 +1081,47 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
     void applyCompiledResult(msg).catch((err: unknown) => {
       const text = err instanceof Error ? err.message : String(err);
       showDropzoneError(`Failed to load compiled font: ${text}`);
+      showCompileErrorIndicator();
       dom.studioStage.dataset.buildState = "error";
     });
     return;
   }
 
+  if (msg.type === "ui-css-ready") {
+    void applyUiCssFont(msg).catch(() => {
+      // Non-fatal: CSS drawer keeps monospace fallback
+    });
+    return;
+  }
+
   if (msg.type === "woff2-ready") {
-    const originBuildId = woff2ExportToBuildId.get(msg.id);
-    woff2ExportToBuildId.delete(msg.id);
+    const meta = woff2ExportMeta.get(msg.id);
+    woff2ExportMeta.delete(msg.id);
     state.pendingWoff2BuildId = null;
     dom.downloadWoff2Btn.disabled = false;
-    dom.downloadWoff2Btn.textContent = "Download .woff2";
+    dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
 
     const woff2Bytes = new Uint8Array(msg.woff2);
-    if (originBuildId === state.lastCompiledBuildId && !isCompilePending()) {
+    if (meta && meta.buildId === state.lastCompiledBuildId && !isCompilePending()) {
       state.lastWoff2 = woff2Bytes;
+      state.lastWoff2CompressMs = msg.compressMs;
+      if (msg.baselineWoff2Bytes > 0) {
+        state.baselineWoff2Bytes = msg.baselineWoff2Bytes;
+      }
       renderSizeSummary();
-      triggerFileDownload(
-        woff2Bytes,
-        `${slugifyFileName(resolvedFamilyName())}.woff2`,
-        "font/woff2",
-      );
-    } else if (state.lastTtf && !isCompilePending()) {
-      requestWoff2Export();
-    } else {
-      state.pendingWoff2AfterCompile = true;
+      if (meta.triggerDownload) {
+        triggerFileDownload(
+          woff2Bytes,
+          `${slugifyFileName(resolvedFamilyName())}.woff2`,
+          "font/woff2",
+        );
+      }
+    } else if (meta?.triggerDownload) {
+      if (state.lastTtf && !isCompilePending()) {
+        requestWoff2Export(true);
+      } else {
+        state.pendingWoff2AfterCompile = true;
+      }
     }
     return;
   }
@@ -970,13 +1129,16 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
   if (msg.type === "error") {
     const loadMeta = pendingLoadMeta.get(msg.id);
     pendingLoadMeta.delete(msg.id);
-    const wasWoff2Export = woff2ExportToBuildId.delete(msg.id);
+    const woff2Meta = woff2ExportMeta.get(msg.id);
+    woff2ExportMeta.delete(msg.id);
 
-    if (wasWoff2Export) {
+    if (woff2Meta) {
       state.pendingWoff2BuildId = null;
       dom.downloadWoff2Btn.disabled = false;
-      dom.downloadWoff2Btn.textContent = "Download .woff2";
-      showDropzoneError(`WOFF2 compression failed: ${msg.message}`);
+      dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
+      if (woff2Meta.triggerDownload) {
+        showDropzoneError(`WOFF2 compression failed: ${msg.message}`);
+      }
       return;
     }
 
@@ -984,11 +1146,15 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
       state.activeCompileId = null;
       state.pendingWoff2AfterCompile = false;
       state.pendingTtfAfterCompile = false;
-      dom.downloadTtfBtn.textContent = ".ttf";
-      dom.downloadWoff2Btn.textContent = "Download .woff2";
+      dom.downloadWoff2Label.textContent = DOWNLOAD_CTA_DEFAULT_LABEL;
       dom.downloadTtfBtn.disabled = state.lastTtf === null;
       dom.downloadWoff2Btn.disabled = state.lastTtf === null;
-      hideCompileIndicator();
+      dom.downloadMenuTrigger.disabled = state.lastTtf === null;
+      if (state.lastStats) {
+        showCompiledIndicator(state.lastStats.elapsedMs);
+      } else {
+        showCompileErrorIndicator();
+      }
       dom.studioStage.dataset.buildState = state.lastTtf ? "ready" : "error";
     }
 
@@ -1008,7 +1174,6 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
 async function handleUploadedFile(file: File): Promise<void> {
   hideDropzoneAlerts();
   const bytes = await file.arrayBuffer();
-  state.familyTouched = false;
   loadFontBuffer(file.name, bytes, { presetId: null });
 }
 
@@ -1019,11 +1184,7 @@ function wireEvents(): void {
     dom.fileInput.click();
   });
 
-  dom.dropzone.addEventListener("click", (e) => {
-    const target = e.target;
-    if (target instanceof HTMLElement && target.closest(".inline-alert")) {
-      return;
-    }
+  dom.dropzone.addEventListener("click", () => {
     dom.fileInput.click();
   });
 
@@ -1035,26 +1196,22 @@ function wireEvents(): void {
     }
   });
 
-  dom.dismissErrorBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.dismissErrorBtn.addEventListener("click", () => {
     hideDropzoneAlerts();
     renderDropzoneState();
   });
 
-  dom.dismissWarnBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.dismissWarnBtn.addEventListener("click", () => {
     hideDropzoneAlerts();
     renderDropzoneState();
   });
 
-  dom.patchAnywayBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  dom.patchAnywayBtn.addEventListener("click", () => {
     const pending = state.pendingProportionalFile;
     if (!pending) {
       return;
     }
     hideDropzoneAlerts();
-    state.familyTouched = false;
     loadFontBuffer(pending.fileName, pending.bytes, {
       presetId: null,
       allowProportional: true,
@@ -1095,84 +1252,98 @@ function wireEvents(): void {
     }
   });
 
-  // Stage polarity [Dark | Light | Split]
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
-    btn.addEventListener("click", () => {
-      const view = btn.dataset.view;
-      if (view === "dark" || view === "light" || view === "split") {
-        applyViewMode(view);
-      }
-    });
-  }
-
-  // Font size stepper
-  dom.sizeDecBtn.addEventListener("click", () => applyFontSize(state.fontSize - 1));
-  dom.sizeIncBtn.addEventListener("click", () => applyFontSize(state.fontSize + 1));
-
-  // Sample picker + synced dark/light editors
-  dom.sampleSelect.addEventListener("change", () => {
-    const sample = SAMPLES.find((s) => s.id === dom.sampleSelect.value);
-    if (!sample) {
-      return;
-    }
-    loadSample(sample.id);
-    if (state.languages.includes(sample.languageId)) {
-      state.activePreviewLang = sample.languageId;
-      renderStageLanguageTabs();
-    }
+  // Theme "More?" popover aria-expanded sync
+  dom.themeMorePopover.addEventListener("toggle", () => {
+    dom.themeMoreBtn.setAttribute(
+      "aria-expanded",
+      String(dom.themeMorePopover.matches(":popover-open")),
+    );
   });
 
+  // X-ray Syntax On/Off toggle (0 ms CSS toggle, no recompile)
+  dom.syntaxToggleBtn.addEventListener("click", () => {
+    state.syntaxEnabled = !state.syntaxEnabled;
+    renderStageHeaderState();
+  });
+
+  // Light | Dark specimen segmented toggle
+  dom.viewLightBtn.addEventListener("click", () => applyViewMode("light"));
+  dom.viewDarkBtn.addEventListener("click", () => applyViewMode("dark"));
+
+  // Editor live input & reset
   dom.resetSampleBtn.addEventListener("click", () => {
     loadSample(state.activeSampleId);
   });
 
-  const onEditorInput = (source: HTMLTextAreaElement, peer: HTMLTextAreaElement): void => {
-    peer.value = source.value;
+  dom.editor.addEventListener("input", () => {
     state.sampleDirty = true;
     dom.resetSampleBtn.hidden = false;
     dom.editableHint.dataset.faded = "true";
-  };
-
-  dom.editorDark.addEventListener("input", () => onEditorInput(dom.editorDark, dom.editorLight));
-  dom.editorLight.addEventListener("input", () => onEditorInput(dom.editorLight, dom.editorDark));
-
-  // Inline output family name
-  dom.familyNameInput.addEventListener("input", () => {
-    state.familyName = dom.familyNameInput.value;
-    state.familyTouched = true;
-    renderEmbedCss();
-    scheduleDebouncedCompile(FAMILY_DEBOUNCE_MS);
   });
 
-  // Copy CSS + collapsible CSS drawer
+  // Copy CSS (with plain-HTTP fallback when navigator.clipboard is unavailable)
+  const copyTextToClipboard = async (text: string): Promise<boolean> => {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to execCommand fallback
+      }
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  };
+
   dom.copyCssBtn.addEventListener("click", () => {
     const css = dom.cssEmbedCode.textContent ?? "";
-    void navigator.clipboard.writeText(css).then(() => {
-      dom.copyCssBtn.textContent = "Copied ✓";
+    void copyTextToClipboard(css).then((ok) => {
+      dom.copyCssBtn.textContent = ok ? "Copied ✓" : "Copy failed";
       window.setTimeout(() => {
-        dom.copyCssBtn.textContent = "Copy CSS";
+        dom.copyCssBtn.textContent = "Copy";
       }, 1500);
     });
   });
 
-  dom.toggleCssBtn.addEventListener("click", () => {
-    state.cssOpen = !state.cssOpen;
-    dom.cssDrawer.hidden = !state.cssOpen;
-    dom.toggleCssBtn.setAttribute("aria-expanded", String(state.cssOpen));
-    dom.toggleCssBtn.textContent = state.cssOpen ? "CSS ▴" : "CSS ▾";
+  // Split Download Button + Popover Menu
+  const closeDownloadMenu = (): void => {
+    if (dom.downloadMenu.matches(":popover-open")) {
+      dom.downloadMenu.hidePopover();
+    }
+  };
+
+  dom.downloadMenu.addEventListener("toggle", () => {
+    dom.downloadMenuTrigger.setAttribute(
+      "aria-expanded",
+      String(dom.downloadMenu.matches(":popover-open")),
+    );
   });
 
-  // COV-R2: Flush debounce & defer .ttf download while compile is active
-  dom.downloadTtfBtn.addEventListener("click", () => {
-    if (compileDebounceTimer !== null) {
-      state.pendingTtfAfterCompile = true;
-      dom.downloadTtfBtn.textContent = "Building…";
-      triggerCompile();
+  const triggerWoff2DownloadClick = (): void => {
+    closeDownloadMenu();
+    if (state.activeCompileId !== null) {
+      state.pendingWoff2AfterCompile = true;
+      dom.downloadWoff2Btn.disabled = true;
+      dom.downloadWoff2Label.textContent = "Compressing…";
       return;
     }
+    requestWoff2Export();
+  };
+
+  dom.downloadWoff2Btn.addEventListener("click", triggerWoff2DownloadClick);
+  dom.downloadWoff2Item.addEventListener("click", triggerWoff2DownloadClick);
+
+  dom.downloadTtfBtn.addEventListener("click", () => {
     if (state.activeCompileId !== null) {
       state.pendingTtfAfterCompile = true;
-      dom.downloadTtfBtn.textContent = "Building…";
+      closeDownloadMenu();
       return;
     }
     if (state.lastTtf) {
@@ -1182,36 +1353,19 @@ function wireEvents(): void {
         "font/ttf",
       );
     }
-  });
-
-  dom.downloadWoff2Btn.addEventListener("click", () => {
-    if (compileDebounceTimer !== null) {
-      state.pendingWoff2AfterCompile = true;
-      dom.downloadWoff2Btn.disabled = true;
-      dom.downloadWoff2Btn.textContent = "Compressing…";
-      triggerCompile();
-      return;
-    }
-    if (state.activeCompileId !== null) {
-      state.pendingWoff2AfterCompile = true;
-      dom.downloadWoff2Btn.disabled = true;
-      dom.downloadWoff2Btn.textContent = "Compressing…";
-      return;
-    }
-    requestWoff2Export();
+    closeDownloadMenu();
   });
 }
 
 function init(): void {
   applyThemeSurfaces(getThemePreset(state.themeId));
   applyViewMode(state.viewMode);
-  applyFontSize(state.fontSize);
-  populateSampleSelect();
   loadSample(state.activeSampleId);
   renderDropzoneState();
   renderFontPresets();
+  renderThemeGrid();
   renderLanguageGrid();
-  renderStageLanguageTabs();
+  renderStageHeaderState();
   renderEmbedCss();
   wireEvents();
 

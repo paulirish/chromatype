@@ -33,13 +33,14 @@ Roadmap, completed milestones, and open engineering tracks for **ChromaType** (`
 - [x] **Cross-Browser Verification — Firefox (146 & 155)**:
   - Verified clean OTS decode, `11/11` exact RGB matches (`dist: 0`) on DOM `<pre>`/`<textarea>` in both `font-palette: dark` and `font-palette: light`, live keystroke-by-keystroke `<textarea>` transitions (`0px` width drift), and `site/` Web Worker compile (`39 ms`) + `.woff2` download.
   - Quirk noted: Firefox Canvas 2D ignores CSS `font-palette: light` (falls back to CPAL Palette 0), so cross-browser pixel probes should target DOM `<pre>` rather than `<canvas>`.
-- [ ] **Cross-Browser Verification — Safari / WebKit (CoreText)**:
-  - Linux Playwright WebKit builds (`webkit-2359` and older) fail to launch on this host due to `libicu76`/`libxml2.so.2` vs installed `libicu78`/`libxml2-16`; verify on macOS Safari (real CoreText) or in CI Ubuntu/macOS runner.
+- [x] **Cross-Browser Verification — Safari / WebKit (CoreText)**:
+  - Verified on macOS Playwright WebKit 27.2 (`webkit-2413`, real CoreText): all 7 packed languages (`calt` + `ss01`–`ss06`) passed Dark + Light RGB probes (`dist = 0`, `0px`–`0.0001px` drift), `Inconsolata-Variable.ttf` at `wdth=75, wght=700` hit `0px` drift, live `<textarea>` keystroke shaping hit `0.0000px` drift (`dist = 0`), and `site/` Web Studio built in `12 ms` with `0` errors.
 - [x] **GitHub Actions CI & Dependabot**:
   - Add `.github/workflows/ci.yml` (`preflight` + `benchmark`, pinned SHAs, `zizmor`-audited) and `.github/dependabot.yml`.
 - [ ] **Static Site Deploy & npm Release**:
-  - Add GitHub Pages (or Cloudflare Pages) deployment workflow for `site/`.
-  - Verify `npm pack --dry-run` tarball contents and publish `chromatype` to npm (with Trusted Publishing / OIDC).
+  - [x] Add GitHub Pages deployment workflow (`.github/workflows/deploy-pages.yml`, SHA-pinned, `zizmor`-audited) publishing `site/` on push to `main` (verified under `/chromatype/` subpath).
+  - [ ] Enable GitHub Pages (Source: GitHub Actions) on the GitHub repo once pushed.
+  - [ ] Verify `npm pack --dry-run` tarball contents and publish `chromatype` to npm (with Trusted Publishing / OIDC).
 
 ### Phase 5: Multi-Language Expansion (Oracle-Driven) (Completed)
 All 7 everyday programming/markup languages pack cleanly into a single font (`calt` + `ss01`–`ss06`, `117 ms` compile, `60 ms` in browser Web Worker, `< 37%` of `uint16` `LookupList` headroom), verified against frozen corpora via `@pierre/highlights` (`ts.createScanner` for TypeScript) and Chrome OTS + Dark/Light RGB pixel probes:

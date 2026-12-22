@@ -1,4 +1,15 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { defineConfig } from "tsdown";
+
+const PRESET_FONT_SOURCES = [
+  "fonts/Inconsolata-Variable.ttf",
+  "fonts/FiraCode-Variable.ttf",
+  "fonts/SourceCodePro-Variable.ttf",
+  "fonts/JetBrainsMono-Regular.ttf",
+  "fonts/IBMPlexMono-Regular.ttf",
+  "fonts/RobotoMono-Variable.ttf",
+];
 
 const browserNodeStubPlugin = {
   name: "browser-node-stub",
@@ -40,7 +51,7 @@ export default defineConfig([
     hash: false,
     fixedExtension: false,
     deps: {
-      neverBundle: ["wawoff2"],
+      neverBundle: [/^wawoff2(\/|$)/],
     },
   },
   {
@@ -54,7 +65,7 @@ export default defineConfig([
     hash: false,
     fixedExtension: false,
     deps: {
-      neverBundle: ["wawoff2"],
+      neverBundle: [/^wawoff2(\/|$)/],
     },
   },
   {
@@ -70,19 +81,24 @@ export default defineConfig([
     clean: true,
     fixedExtension: false,
     deps: {
-      alwaysBundle: ["wawoff2"],
-      onlyBundle: ["wawoff2"],
+      alwaysBundle: [/^wawoff2(\/|$)/],
+      onlyBundle: [/^wawoff2(\/|$)/],
     },
     plugins: [browserNodeStubPlugin],
     copy: [
       { from: "web/index.html", to: "site" },
       { from: "web/style.css", to: "site" },
-      { from: "fonts/JetBrainsMono-Regular.ttf", to: "site/fonts" },
-      { from: "fonts/FiraCode-Variable.ttf", to: "site/fonts" },
-      { from: "fonts/IBMPlexMono-Regular.ttf", to: "site/fonts" },
-      { from: "fonts/RobotoMono-Variable.ttf", to: "site/fonts" },
-      { from: "fonts/SourceCodePro-Variable.ttf", to: "site/fonts" },
-      { from: "fonts/Inconsolata-Variable.ttf", to: "site/fonts" },
+      { from: "web/label-fonts.css", to: "site" },
     ],
+    async onSuccess() {
+      const { default: compress } = await import("wawoff2/compress.js");
+      await mkdir("site/fonts", { recursive: true });
+      for (const srcPath of PRESET_FONT_SOURCES) {
+        const ttf = new Uint8Array(await readFile(srcPath));
+        const woff2 = await compress(ttf);
+        const outName = basename(srcPath).replace(/\.ttf$/i, ".woff2");
+        await writeFile(join("site/fonts", outName), woff2);
+      }
+    },
   },
 ]);

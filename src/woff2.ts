@@ -1,5 +1,3 @@
-import wawoff2 from "wawoff2";
-
 export const WOFF2_SIGNATURE = 0x774f4632; // 'wOF2'
 
 export function isWoff2(bytes: Uint8Array): boolean {
@@ -11,11 +9,13 @@ export function isWoff2(bytes: Uint8Array): boolean {
 }
 
 export async function decompressWoff2(bytes: Uint8Array): Promise<Uint8Array> {
-  const result = await wawoff2.decompress(bytes);
+  const { default: decompress } = await import("wawoff2/decompress.js");
+  const result = await decompress(bytes);
   return result instanceof Uint8Array ? result : new Uint8Array(result);
 }
 
 export async function compressWoff2(bytes: Uint8Array): Promise<Uint8Array> {
-  const result = await wawoff2.compress(bytes);
+  const { default: compress } = await import("wawoff2/compress.js");
+  const result = await compress(bytes);
   return result instanceof Uint8Array ? result : new Uint8Array(result);
 }

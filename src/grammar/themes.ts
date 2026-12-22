@@ -78,7 +78,7 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   },
   {
     id: "owl",
-    name: "Night / Light Owl",
+    name: "Night Owl",
     darkBg: "#011627",
     lightBg: "#fbfbfb",
     darkFg: "#d6deeb",

@@ -19,7 +19,7 @@ import {
   verifyGvarSync,
   verifySfntChecksums,
 } from "../src/sfnt.ts";
-import { FontShaper } from "../src/shaper.ts";
+import { FontShaper, parseHmtxTable } from "../src/shaper.ts";
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const JETBRAINS_PATH = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
@@ -127,21 +127,64 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
     assert.equal(result.stats.contrast.allPassAA, true);
   });
 
-  it("handles compressed hmtx (DejaVu Sans Mono / Liberation Mono) and preserves subfamily", async () => {
-    const candidates = [
+  it("handles compressed hmtx (numberOfHMetrics < numGlyphs) and preserves subfamily", async () => {
+    // Always synthesize a compressed-hmtx fixture from bundled JetBrains Mono so this runs on macOS/Windows too
+    const jbRaw = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const { tables: jbTables } = extractTables(jbRaw);
+    const jbHhea = new Uint8Array(jbTables.get("hhea") ?? new Uint8Array(0));
+    const jbHmtx = jbTables.get("hmtx");
+    const jbMaxp = jbTables.get("maxp");
+    assert.ok(jbHmtx && jbMaxp);
+    const parsedHmtx = parseHmtxTable(jbHmtx, jbHhea, jbMaxp);
+    const numGlyphs = parsedHmtx.numGlyphs;
+    const compressedHMetrics = 16;
+    const compressedHmtx = new Uint8Array(
+      compressedHMetrics * 4 + (numGlyphs - compressedHMetrics) * 2,
+    );
+    const compView = new DataView(compressedHmtx.buffer);
+    const spaceAdv = parsedHmtx.advances[3] ?? 600;
+    for (let g = 0; g < compressedHMetrics; g += 1) {
+      compView.setUint16(g * 4, spaceAdv, false);
+      compView.setInt16(g * 4 + 2, parsedHmtx.lsbs[g] ?? 0, false);
+    }
+    for (let g = compressedHMetrics; g < numGlyphs; g += 1) {
+      compView.setInt16(
+        compressedHMetrics * 4 + (g - compressedHMetrics) * 2,
+        parsedHmtx.lsbs[g] ?? 0,
+        false,
+      );
+    }
+    new DataView(jbHhea.buffer).setUint16(34, compressedHMetrics, false);
+    const { rewriteSfnt } = await import("../src/sfnt.ts");
+    const synthCompressed = rewriteSfnt(jbRaw, {
+      replace: new Map([
+        ["hhea", jbHhea],
+        ["hmtx", compressedHmtx],
+      ]),
+    });
+
+    const fixtures: { label: string; bytes: Uint8Array; expectedSubfamily: string }[] = [
+      { label: "synthetic-compressed-hmtx", bytes: synthCompressed, expectedSubfamily: "Regular" },
+    ];
+    for (const candidate of [
       { path: DEJAVU_PATH, expectedSubfamily: "Book" },
       { path: LIBERATION_PATH, expectedSubfamily: "Regular" },
-    ].filter((c) => existsSync(c.path));
+    ]) {
+      if (existsSync(candidate.path)) {
+        fixtures.push({
+          label: candidate.path,
+          bytes: new Uint8Array(readFileSync(candidate.path)),
+          expectedSubfamily: candidate.expectedSubfamily,
+        });
+      }
+    }
 
-    assert.ok(candidates.length > 0, "Expected at least one system monospace TTF");
-
-    for (const candidate of candidates) {
-      const raw = new Uint8Array(readFileSync(candidate.path));
-      const result = await patchFont(raw, { includeWoff2: false });
-      assert.equal(result.stats.subfamily, candidate.expectedSubfamily);
+    for (const fixture of fixtures) {
+      const result = await patchFont(fixture.bytes, { includeWoff2: false });
+      assert.equal(result.stats.subfamily, fixture.expectedSubfamily);
       assert.equal(verifySfntChecksums(result.ttf).ok, true);
 
-      const shaper = FontShaper.fromBytes(result.ttf, candidate.path);
+      const shaper = FontShaper.fromBytes(result.ttf, fixture.label);
       const check = shaper.shapeWithMonospaceCheck(
         'export const x = "https://a.example.com"; // ok',
       );
