@@ -548,7 +548,7 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
   });
 
   it("verifies all curated THEME_PRESETS pass WCAG AA (>= 4.5:1) in both Dark and Light modes", () => {
-    assert.ok(THEME_PRESETS.length >= 6);
+    assert.ok(THEME_PRESETS.length >= 5);
     for (const preset of THEME_PRESETS) {
       const report = evaluatePaletteContrast(
         preset.dark,

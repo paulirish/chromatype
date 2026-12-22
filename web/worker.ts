@@ -20,6 +20,8 @@ export type WorkerRequest =
       type: "export-woff2";
       id: number;
       ttf: ArrayBuffer;
+      baselineWoff2Bytes?: number;
+      sourceTtf?: ArrayBuffer;
     }
   | {
       type: "compile-ui-css";
@@ -33,6 +35,7 @@ export type WorkerResponse =
       id: number;
       fileName: string;
       sourceBytes: number;
+      baselineWoff2Bytes?: number;
       ttf: ArrayBuffer;
       stats: PatchFontStats;
     }
@@ -91,6 +94,7 @@ async function handleLoadSource(
       id: msg.id,
       fileName: cachedFileName,
       sourceBytes: cachedSourceBytes,
+      baselineWoff2Bytes: cachedBaselineWoff2Bytes,
       ttf: ttfCopy,
       stats: { ...result.stats, inputFormat: cachedInputFormat },
     },
@@ -113,6 +117,7 @@ async function handleCompile(msg: Extract<WorkerRequest, { type: "compile" }>): 
       id: msg.id,
       fileName: cachedFileName,
       sourceBytes: cachedSourceBytes,
+      baselineWoff2Bytes: cachedBaselineWoff2Bytes,
       ttf: ttfCopy,
       stats: { ...result.stats, inputFormat: cachedInputFormat },
     },
@@ -127,9 +132,13 @@ async function handleExportWoff2(
   const { compressWoff2 } = await import("../src/woff2.ts");
   const woff2 = await compressWoff2(new Uint8Array(msg.ttf));
   const compressMs = performance.now() - start;
-  if (cachedBaselineWoff2Bytes === undefined && cachedTtf) {
-    const baseline = await compressWoff2(cachedTtf);
-    cachedBaselineWoff2Bytes = baseline.byteLength;
+  let baselineBytes = msg.baselineWoff2Bytes ?? cachedBaselineWoff2Bytes;
+  if (baselineBytes === undefined) {
+    const baseSource = msg.sourceTtf ? new Uint8Array(msg.sourceTtf) : cachedTtf;
+    if (baseSource) {
+      const baseline = await compressWoff2(baseSource);
+      baselineBytes = baseline.byteLength;
+    }
   }
   const woff2Copy = woff2.slice().buffer;
   postReply(
@@ -137,7 +146,7 @@ async function handleExportWoff2(
       type: "woff2-ready",
       id: msg.id,
       woff2: woff2Copy,
-      baselineWoff2Bytes: cachedBaselineWoff2Bytes ?? 0,
+      baselineWoff2Bytes: baselineBytes ?? 0,
       compressMs,
     },
     [woff2Copy],

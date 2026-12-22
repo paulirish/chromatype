@@ -4,357 +4,828 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="Zero-JS syntax highlighting baked straight into any monospace font using OpenType COLR/CPAL/GSUB goodness."
+    />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='5' width='4' height='14' rx='2' fill='%23ff7b72'/%3E%3Crect x='10' y='7' width='4' height='10' rx='2' fill='%233fb950'/%3E%3Crect x='17' y='3' width='4' height='18' rx='2' fill='%2358a6ff'/%3E%3C/svg%3E"
     />
-    <title>ChromaType — OpenType Syntax-Highlighting Font Builder</title>
+    <title>ChromaType: syntax highlighting baked into the font</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <header class="site-header">
-      <div class="header-inner">
-        <div class="brand">
+      <div class="container header-inner">
+        <a class="brand" href="#">
           <span class="brand-mark" aria-hidden="true">
             <span class="brand-bar bar-kw"></span>
             <span class="brand-bar bar-str"></span>
             <span class="brand-bar bar-fn"></span>
           </span>
           <span class="wordmark">ChromaType</span>
-          <span class="tagline"
-            >Zero-JS syntax highlighting for the web — baked into any monospace font</span
-          >
-        </div>
-        <div class="header-links">
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#studio">Build a font</a>
+          <a href="#use-in-css">Use in CSS</a>
+          <a href="#tradeoffs">Tradeoffs</a>
+          <a href="#how-it-works">How it works</a>
           <a
-            class="header-link"
-            href="https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/"
+            href="https://github.com/paulirish/chromatype"
             target="_blank"
             rel="noopener noreferrer"
-            >How it works ↗</a
+            >GitHub ↗</a
           >
-        </div>
+        </nav>
       </div>
     </header>
 
-    <main class="studio-shell">
-      <!-- Unified 3-Row Control Deck -->
-      <section class="control-deck" aria-label="Font configuration">
-        <!-- Row 1: Font Strip + Upload Slot -->
-        <div class="deck-row deck-row-font">
-          <span id="heading-font" class="deck-label">Font</span>
-          <div
-            id="font-preset-grid"
-            class="font-strip"
-            role="group"
-            aria-labelledby="heading-font"
-          ></div>
-
-          <div
-            id="dropzone"
-            class="dropzone-slot"
-            data-state="preset"
-            role="group"
-            aria-label="Upload custom font"
-          >
-            <input
-              id="font-file-input"
-              type="file"
-              accept=".ttf,.woff2,font/ttf,font/woff2"
-              hidden
-            />
-            <span class="dropzone-icon" aria-hidden="true">↑</span>
-            <div class="dropzone-copy">
-              <span id="dropzone-headline" class="dropzone-headline">Drop .ttf / .woff2</span>
-              <span id="dropzone-subline" class="dropzone-subline" hidden></span>
-            </div>
-            <button id="choose-font-btn" type="button" class="dropzone-action-btn" hidden>
-              Replace
-            </button>
-          </div>
+    <main class="container page-main">
+      <!-- Compact Editorial Intro + Live Studio Above the Fold -->
+      <section id="studio" class="studio-hero" aria-labelledby="hero-heading">
+        <div class="intro-copy">
+          <h1 id="hero-heading" class="intro-title">Syntax highlighting, baked into the font.</h1>
+          <p class="intro-lede">
+            Completely dynamic, too! How? The OpenType spec is <strong><em>amazing</em></strong
+            >. (More on the <a href="#how-it-works">how below</a>). We patch monospace fonts with
+            OpenType color and shaping rules so your <code>&lt;pre&gt;</code>,
+            <code>&lt;code&gt;</code>, and <code>&lt;textarea&gt;</code> elements highlight on their
+            own. (No JS or <code>&lt;span&gt;</code>s needed).
+          </p>
         </div>
 
-        <!-- Row 2: Theme Row (6 dual-polarity swatch tiles + More? popover) -->
-        <div class="deck-row deck-row-theme">
-          <span id="heading-theme" class="deck-label">Theme</span>
-          <div class="theme-row-wrap">
-            <div
-              id="theme-grid"
-              class="theme-row-grid"
-              role="radiogroup"
-              aria-labelledby="heading-theme"
-            ></div>
-            <button
-              id="theme-more-btn"
-              type="button"
-              class="theme-more-btn"
-              popovertarget="theme-more-popover"
-              aria-expanded="false"
-              title="Customize syntax colors in CSS or via the npm package"
-            >
-              More?
-            </button>
-            <div id="theme-more-popover" class="theme-more-popover" popover="auto">
-              <div class="popover-title">Custom color themes</div>
-              <p class="popover-copy">
-                Use the <code>chromatype</code> npm package to bake any palette into
-                <code>CPAL</code> v1, or override colors directly in CSS with
-                <code>@font-palette-values</code>.
-              </p>
-              <pre class="popover-code"><code>patchFont(bytes, {
+        <div class="studio-frame">
+          <!-- Unified 3-Row Control Deck -->
+          <div class="control-deck" aria-label="Font configuration">
+            <!-- Row 1: Font Strip + Upload Slot -->
+            <div class="deck-row deck-row-font">
+              <span id="heading-font" class="deck-label">Font</span>
+              <div
+                id="font-preset-grid"
+                class="font-strip"
+                role="group"
+                aria-labelledby="heading-font"
+              ></div>
+
+              <div
+                id="dropzone"
+                class="dropzone-slot"
+                data-state="preset"
+                role="button"
+                tabindex="0"
+                aria-label="Upload custom .ttf or .woff2 font"
+              >
+                <input
+                  id="font-file-input"
+                  type="file"
+                  accept=".ttf,.woff2,font/ttf,font/woff2"
+                  hidden
+                />
+                <span class="dropzone-icon" aria-hidden="true">↑</span>
+                <div class="dropzone-copy">
+                  <span id="dropzone-headline" class="dropzone-headline">Drop .ttf/.woff2</span>
+                  <span id="dropzone-subline" class="dropzone-subline" hidden></span>
+                </div>
+                <button id="choose-font-btn" type="button" class="dropzone-action-btn" hidden>
+                  Replace
+                </button>
+              </div>
+            </div>
+
+            <!-- Row 2: Theme Row (5 dual-polarity swatch tiles + More? popover) -->
+            <div class="deck-row deck-row-theme">
+              <span id="heading-theme" class="deck-label">Theme</span>
+              <div class="theme-row-wrap">
+                <div
+                  id="theme-grid"
+                  class="theme-row-grid"
+                  role="radiogroup"
+                  aria-labelledby="heading-theme"
+                ></div>
+                <button
+                  id="theme-more-btn"
+                  type="button"
+                  class="theme-more-btn"
+                  popovertarget="theme-more-popover"
+                  aria-expanded="false"
+                  title="Customize syntax colors in CSS or via the npm package"
+                >
+                  More?
+                </button>
+                <div id="theme-more-popover" class="theme-more-popover" popover="auto">
+                  <div class="popover-title">Custom color themes</div>
+                  <p class="popover-copy">
+                    Use the <code>chromatype</code> package to bake any palette into
+                    <code>CPAL</code> v1, or override colors directly in CSS with
+                    <code>@font-palette-values</code>.
+                  </p>
+                  <pre class="popover-code"><code>patchFont(bytes, {
   darkColors: { kw: "#ff7b72", str: "#7ee787" },
   lightColors: { kw: "#cf222e", str: "#116329" },
 });</code></pre>
-              <p class="popover-hint">
-                Palette indices: <code>0</code> comment · <code>1</code> string ·
-                <code>2</code> keyword · <code>3</code> number · <code>4</code> fn ·
-                <code>5</code> type · <code>6</code> operator · <code>7</code> decorator.
-              </p>
+                  <pre class="popover-code"><code>@font-palette-values --custom {
+  font-family: "Inconsolata Chroma";
+  base-palette: 0; /* 0 dark, 1 light */
+  override-colors: 2 #c792ea, 4 #82aaff;
+}</code></pre>
+                  <p class="popover-hint">
+                    Palette indices: <code>0</code> comment · <code>1</code> string ·
+                    <code>2</code> keyword · <code>3</code> number · <code>4</code> fn ·
+                    <code>5</code> type · <code>6</code> operator · <code>7</code> decorator.
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Row 3: Languages (Single row, shopping-cart + attached to each pill) -->
-        <div class="deck-row deck-row-langs">
-          <span id="heading-languages" class="deck-label">Languages</span>
-          <div
-            id="language-grid"
-            class="lang-row"
-            role="group"
-            aria-labelledby="heading-languages"
-          ></div>
-        </div>
-
-        <!-- Inline Dropzone Alerts (hidden unless error/proportional warning) -->
-        <div id="deck-alerts" class="deck-alerts" hidden>
-          <div id="dropzone-error" class="inline-alert inline-alert-danger" role="alert" hidden>
-            <p id="dropzone-error-text" class="inline-alert-text"></p>
-            <button id="dismiss-error-btn" type="button" class="btn-link">Dismiss</button>
-          </div>
-
-          <div id="proportional-warning" class="inline-alert inline-alert-warn" role="alert" hidden>
-            <p id="proportional-warning-text" class="inline-alert-text"></p>
-            <div class="inline-alert-actions">
-              <button id="patch-anyway-btn" type="button" class="btn btn-secondary btn-xs">
-                Patch anyway
-              </button>
-              <button id="dismiss-warn-btn" type="button" class="btn-link">Dismiss</button>
+            <!-- Row 3: Languages (Single row, shopping-cart + attached to each pill) -->
+            <div class="deck-row deck-row-langs">
+              <span id="heading-languages" class="deck-label">Languages</span>
+              <div
+                id="language-grid"
+                class="lang-row"
+                role="group"
+                aria-labelledby="heading-languages"
+              ></div>
+              <span class="row-hint">Click to switch · + to bake in</span>
             </div>
-          </div>
-        </div>
-      </section>
 
-      <!-- Full-Width Hero Stage + Docked Output Bar -->
-      <section
-        id="studio-stage"
-        class="stage-card"
-        data-build-state="loading"
-        data-build-ms="0"
-        aria-label="Live font preview"
-      >
-        <div class="stage-toolbar">
-          <div class="toolbar-left">
-            <span id="editable-hint" class="specimen-claim">
-              &lt;textarea&gt; — 0 JS, 0 DOM spans. Type to test.
-            </span>
-            <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
-              Reset
-            </button>
-          </div>
+            <!-- Inline Dropzone Alerts (hidden unless error/proportional warning) -->
+            <div id="deck-alerts" class="deck-alerts" hidden>
+              <div id="dropzone-error" class="inline-alert inline-alert-danger" role="alert" hidden>
+                <p id="dropzone-error-text" class="inline-alert-text"></p>
+                <button id="dismiss-error-btn" type="button" class="btn-link">Dismiss</button>
+              </div>
 
-          <div class="toolbar-right">
-            <button
-              id="syntax-toggle-btn"
-              type="button"
-              class="xray-btn"
-              aria-pressed="true"
-              title="Toggle OpenType syntax highlighting (font-feature-settings) on/off without recompiling — proves colors come purely from the font"
-            >
-              Syntax (calt): On
-            </button>
-
-            <div class="segmented" role="group" aria-label="Preview palette">
-              <button
-                id="view-light-btn"
-                type="button"
-                class="seg-btn"
-                data-view="light"
-                aria-pressed="false"
+              <div
+                id="proportional-warning"
+                class="inline-alert inline-alert-warn"
+                role="alert"
+                hidden
               >
-                Light
-              </button>
-              <button
-                id="view-dark-btn"
-                type="button"
-                class="seg-btn"
-                data-view="dark"
-                aria-pressed="true"
-              >
-                Dark
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="specimen-shell" class="specimen-shell" data-view="dark" data-hover-theme="false">
-          <textarea
-            id="editor"
-            class="specimen-editor"
-            spellcheck="false"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            aria-label="Live code editor"
-          ></textarea>
-        </div>
-
-        <!-- Docked Output Bar -->
-        <div class="output-bar">
-          <div class="output-meta">
-            <span
-              id="compile-indicator"
-              class="compile-indicator"
-              data-state="compiling"
-              role="status"
-              aria-live="polite"
-            >
-              <span id="compile-indicator-text">Building…</span>
-            </span>
-          </div>
-
-          <div class="output-actions">
-            <div class="split-btn">
-              <button
-                id="download-woff2-btn"
-                type="button"
-                class="btn btn-primary split-btn-main dl-cta-btn"
-                disabled
-              >
-                <span class="dl-cta-row-primary">
-                  <span id="download-woff2-label">Download Chroma’d .woff2</span>
-                  <span id="size-summary" class="dl-size-meta"></span>
-                </span>
-                <span id="download-family-label" class="dl-cta-row-family">Inconsolata Chroma</span>
-              </button>
-              <button
-                id="download-menu-trigger"
-                type="button"
-                class="btn btn-primary split-btn-caret"
-                aria-label="More download formats"
-                aria-haspopup="menu"
-                aria-expanded="false"
-                popovertarget="download-menu"
-                disabled
-              >
-                ▾
-              </button>
-              <div id="download-menu" class="download-menu" popover="auto">
-                <div focusgroup="menu nomemory" aria-labelledby="download-menu-trigger">
-                  <button id="download-woff2-item" type="button" class="menu-item">
-                    <span>Download .woff2</span>
-                    <span class="menu-item-meta">Web</span>
+                <p id="proportional-warning-text" class="inline-alert-text"></p>
+                <div class="inline-alert-actions">
+                  <button id="patch-anyway-btn" type="button" class="btn btn-secondary btn-xs">
+                    Patch anyway
                   </button>
-                  <button id="download-ttf-btn" type="button" class="menu-item">
-                    <span>Download .ttf</span>
-                    <span class="menu-item-meta">Raw</span>
-                  </button>
+                  <button id="dismiss-warn-btn" type="button" class="btn-link">Dismiss</button>
                 </div>
               </div>
             </div>
           </div>
+
+          <!-- Hero Stage + Docked Output Bar -->
+          <section
+            id="studio-stage"
+            class="stage-section"
+            data-build-state="loading"
+            data-build-ms="0"
+            aria-label="Live font preview"
+          >
+            <div class="stage-toolbar">
+              <div class="toolbar-left">
+                <span id="editable-hint" class="specimen-claim">
+                  Psst.. type in this editable <code>&lt;textarea&gt;</code>!
+                </span>
+                <button id="reset-sample-btn" type="button" class="btn-ghost btn-xs" hidden>
+                  Reset
+                </button>
+              </div>
+
+              <div class="toolbar-right">
+                <button
+                  id="syntax-toggle-btn"
+                  type="button"
+                  class="xray-btn"
+                  aria-pressed="true"
+                  title="Toggle OpenType syntax highlighting (font-feature-settings) on/off without recompiling"
+                >
+                  Syntax (calt): On
+                </button>
+
+                <div class="segmented" role="group" aria-label="Preview palette">
+                  <button
+                    id="view-light-btn"
+                    type="button"
+                    class="seg-btn seg-btn-icon"
+                    data-view="light"
+                    aria-pressed="false"
+                    aria-label="Light preview"
+                    title="Light preview"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2" />
+                      <path d="M12 20v2" />
+                      <path d="m4.93 4.93 1.41 1.41" />
+                      <path d="m17.66 17.66 1.41 1.41" />
+                      <path d="M2 12h2" />
+                      <path d="M20 12h2" />
+                      <path d="m6.34 17.66-1.41 1.41" />
+                      <path d="m19.07 4.93-1.41 1.41" />
+                    </svg>
+                  </button>
+                  <button
+                    id="view-dark-btn"
+                    type="button"
+                    class="seg-btn seg-btn-icon"
+                    data-view="dark"
+                    aria-pressed="true"
+                    aria-label="Dark preview"
+                    title="Dark preview"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div
+              id="specimen-shell"
+              class="specimen-shell"
+              data-view="dark"
+              data-hover-theme="false"
+            >
+              <textarea
+                id="editor"
+                class="specimen-editor"
+                spellcheck="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                aria-label="Live code editor"
+              ></textarea>
+            </div>
+
+            <!-- Docked Output Bar -->
+            <div class="output-bar">
+              <div class="output-meta">
+                <span
+                  id="compile-indicator"
+                  class="compile-indicator"
+                  data-state="compiling"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span id="compile-indicator-text">Patching…</span>
+                </span>
+                <span class="output-privacy">
+                  100% clientside. Both Light &amp; Dark palettes are baked in.
+                </span>
+              </div>
+
+              <div class="output-actions">
+                <div class="split-btn">
+                  <button
+                    id="download-woff2-btn"
+                    type="button"
+                    class="btn btn-primary split-btn-main dl-cta-btn"
+                    disabled
+                  >
+                    <span class="dl-cta-row-primary">
+                      <span id="download-woff2-label">Download Chroma’d .woff2</span>
+                      <span id="size-summary" class="dl-size-meta"></span>
+                    </span>
+                    <span id="download-family-label" class="dl-cta-row-family"
+                      >Inconsolata Chroma</span
+                    >
+                  </button>
+                  <button
+                    id="download-menu-trigger"
+                    type="button"
+                    class="btn btn-primary split-btn-caret"
+                    aria-label="More download formats"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    popovertarget="download-menu"
+                    disabled
+                  >
+                    ▾
+                  </button>
+                  <div id="download-menu" class="download-menu" popover="auto">
+                    <div focusgroup="menu nomemory" aria-labelledby="download-menu-trigger">
+                      <button id="download-woff2-item" type="button" class="menu-item">
+                        <span>Download .woff2</span>
+                        <span class="menu-item-meta">Web</span>
+                      </button>
+                      <button id="download-ttf-btn" type="button" class="menu-item">
+                        <span>Download .ttf</span>
+                        <span class="menu-item-meta">Desktop / Raw</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
 
-      <!-- Below the fold: Stretch-aligned CSS + Browser Compatibility Row -->
-      <div class="stage-info-grid">
-        <section class="info-card" aria-labelledby="heading-css">
-          <div class="info-card-header">
-            <div class="info-card-heading-group">
-              <h2 id="heading-css" class="info-card-title">Use in CSS</h2>
-              <span class="dogfood-badge">Highlighted by ChromaType</span>
+      <!-- Section 1: Use in CSS (2-Column Editorial Band) -->
+      <section id="use-in-css" class="band band-split" aria-labelledby="heading-css">
+        <div class="band-col-left">
+          <h2 id="heading-css" class="band-title">Using it</h2>
+          <p class="band-prose">
+            Above, pick a font, theme, and languages, or drop in your own .ttf or .woff2. Then, add
+            the patched .woff2 next to your stylesheet and wire <code>font-palette</code> to
+            <code>prefers-color-scheme</code>. This is our recommended CSS setup, but feel free to
+            adapt. Any extra languages you added turn on per block with
+            <code>ss01</code>..<code>ss06</code>.
+          </p>
+          <p class="band-prose band-prose-muted">
+            Want to re-theme a font in 0ms without rebuilding it? Can do. (CSS is so rad these
+            days.) Check the
+            <a
+              href="https://github.com/paulirish/chromatype#instant-re-theming-with-font-palette-values"
+              target="_blank"
+              rel="noopener noreferrer"
+              >override guide in the README ↗</a
+            >.
+          </p>
+          <p class="band-prose band-prose-muted">
+            FYI: if your CSS reset sets <code>font-variant-ligatures: none</code>, keep
+            <code>font-feature-settings: "calt" 1</code> on code blocks (and
+            <code>"calt" 0</code> inside <code>@media (forced-colors: active)</code>). On editable
+            <code>&lt;textarea&gt;</code>s, add <code>spellcheck="false"</code> so spellcheck
+            squiggles don't split shaping runs.
+          </p>
+        </div>
+
+        <div class="band-col-right">
+          <div class="css-code-frame">
+            <div class="css-code-bar">
+              <span class="dogfood-badge">(yeah, this snippet is highlighted via ChromaType)</span>
+              <button id="copy-css-btn" type="button" class="btn-copy">Copy</button>
             </div>
-            <button id="copy-css-btn" type="button" class="btn btn-secondary btn-xs">Copy</button>
-          </div>
-          <div id="css-drawer" class="css-drawer">
-            <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
-          </div>
-        </section>
-
-        <section class="info-card info-card-compat" aria-labelledby="heading-how">
-          <div class="info-card-header">
-            <h2 id="heading-how" class="info-card-title">How it works</h2>
-          </div>
-          <div class="compat-body">
-            <ul class="how-list">
-              <li>
-                <strong><code>COLR</code> v0 + <code>CPAL</code> v1</strong> — adds zero-contour
-                color glyph variants that reuse your font’s original outlines with paired Dark &amp;
-                Light palettes.
-              </li>
-              <li>
-                <strong><code>GSUB</code> (<code>calt</code> / <code>ss01+</code>)</strong> —
-                contextual substitution rules run a finite-state lexer inside the browser’s text
-                shaper on every keystroke.
-              </li>
-              <li>
-                <strong>Limits</strong> — evaluated line-by-line (multi-line comments/templates
-                reset at newlines); TrueType (<code>.ttf</code>/<code>.woff2</code>) outlines only.
-              </li>
-            </ul>
-
-            <div class="compat-subsection">
-              <h3 id="heading-compat" class="compat-subheading">Where it works</h3>
-              <table class="compat-table" aria-labelledby="heading-compat">
-                <tbody>
-                  <tr>
-                    <th scope="row">Web browsers</th>
-                    <td class="compat-yes">Full</td>
-                    <td class="compat-note">
-                      Chrome/Edge 101+, Firefox 107+, Safari 15.4+ (<code>COLR</code> v0 +
-                      <code>font-palette</code>)
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Terminals / IDEs</th>
-                    <td class="compat-no">Not ideal</td>
-                    <td class="compat-note">Most strip <code>COLR</code> tables or use ANSI</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="compat-privacy">
-              100% local in your browser — your fonts never leave this device.
+            <div id="css-drawer" class="css-drawer">
+              <pre class="css-embed-pre"><code id="css-embed-code"></code></pre>
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Web Perf Tradeoffs & Comparisons -->
+      <section id="tradeoffs" class="band band-split" aria-labelledby="heading-tradeoffs">
+        <div class="band-col-left">
+          <h2 id="heading-tradeoffs" class="band-title">Should you use this?</h2>
+          <p class="band-prose">
+            <strong>Good fit:</strong> you're already shipping a monospace webfont (1 language is ~0
+            to +8 KB WOFF2; all 7 is +14 to +24 KB), you want zero runtime JS and zero DOM spans, or
+            you want live highlighting inside a native <code>&lt;textarea&gt;</code>.
+          </p>
+          <p class="band-prose band-prose-muted">
+            <strong>Skip it if:</strong> you stick with system monospace and watch every KB (<a
+              href="https://github.com/davatron5000/microlighter"
+              target="_blank"
+              rel="noopener noreferrer"
+              >MicroLighter</a
+            >
+            is ~4 KB brotli), or you need dozens of languages and exact multi-line parsing (<a
+              href="https://diffs.com/docs#highlights"
+              target="_blank"
+              rel="noopener noreferrer"
+              >@pierre/highlights</a
+            >
+            or <a href="https://prismjs.com/" target="_blank" rel="noopener noreferrer">Prism</a>).
+          </p>
+        </div>
+
+        <div class="band-col-right tradeoffs-col">
+          <div class="tradeoff-table-wrap">
+            <table class="tradeoff-table">
+              <thead>
+                <tr>
+                  <th scope="col">Approach</th>
+                  <th scope="col" class="num">Wire (compressed)</th>
+                  <th scope="col" class="num">Main thread (200L)</th>
+                  <th scope="col">Textarea</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="tradeoff-row-hl">
+                  <th scope="row">ChromaType <span class="row-sub">over a web font</span></th>
+                  <td class="num">~0–8 KB <span class="row-sub">+14–24 KB (7 langs)</span></td>
+                  <td class="num">~15ms <span class="row-sub">shaping, 0 spans</span></td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row">ChromaType <span class="row-sub">over a system font</span></th>
+                  <td class="num">~45–155 KB <span class="row-sub">+14–24 KB (7 langs)</span></td>
+                  <td class="num">~15ms <span class="row-sub">shaping, 0 spans</span></td>
+                  <td>Yes</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    Pre-rendered HTML <span class="row-sub">build time / SSR</span>
+                  </th>
+                  <td class="num">0 B JS <span class="row-sub">+&lt;1 KB HTML</span></td>
+                  <td class="num">
+                    ~10ms <span class="row-sub">parse + layout (~1.2k spans)</span>
+                  </td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/davatron5000/microlighter"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >MicroLighter</a
+                    >
+                    <span class="row-sub"><code>CSS.highlights</code></span>
+                  </th>
+                  <td class="num">~4 KB <span class="row-sub">~6–8 KB (7 langs)</span></td>
+                  <td class="num">~11ms <span class="row-sub">~3ms JS + layout/paint</span></td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a href="https://prismjs.com/" target="_blank" rel="noopener noreferrer"
+                      >PrismJS</a
+                    >
+                  </th>
+                  <td class="num">~5 KB <span class="row-sub">~11–12 KB (7 langs)</span></td>
+                  <td class="num">~15ms <span class="row-sub">~4ms JS + layout/paint</span></td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://diffs.com/docs#highlights"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >@pierre/highlights</a
+                    >
+                    <span class="row-sub">WAT / Wasm</span>
+                  </th>
+                  <td class="num">~27 KB <span class="row-sub">~45 KB (7 langs)</span></td>
+                  <td class="num">~10ms <span class="row-sub">+~3–11ms init</span></td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a href="https://shiki.style" target="_blank" rel="noopener noreferrer"
+                      >Shiki</a
+                    >
+                    <span class="row-sub">client-side Wasm</span>
+                  </th>
+                  <td class="num">
+                    ~150–200 KB <span class="row-sub">~190–245 KB (7 langs)</span>
+                  </td>
+                  <td class="num">~27ms <span class="row-sub">Wasm + layout/paint</span></td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://geist-mono-highlight.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Geist Mono Highlight</a
+                    >
+                  </th>
+                  <td class="num">~840 KB <span class="row-sub">WOFF2 (all langs)</span></td>
+                  <td class="num">~330ms <span class="row-sub">shaping (+~50ms decode)</span></td>
+                  <td>Yes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="prose-stack">
+            <article class="prose-item">
+              <h3>The main-thread tradeoff</h3>
+              <p>
+                OpenType shaping runs synchronously on the main thread during Layout (HarfBuzz in
+                Chrome/Firefox, CoreText in Safari). You skip keeping ~1,200+ extra DOM nodes around
+                for later style recalcs, though on slower phones a 200-line block is still a ~50ms+
+                task. Pair long <code>&lt;pre&gt;</code> pages with
+                <code>content-visibility: auto</code> + <code>contain-intrinsic-size</code> and
+                you're good.
+              </p>
+            </article>
+
+            <article class="prose-item">
+              <h3>What about Geist Mono Highlight?</h3>
+              <p>
+                Funny timing: while I was building this, Shu Ding at Vercel Labs shipped
+                <a
+                  href="https://geist-mono-highlight.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Geist Mono Highlight</a
+                >
+                on Dec 21, 2026 (literally the day before). Wildly different bet in the same
+                OpenType space: instead of per-language grammars, they trained a tiny neural
+                word-classifier (<code>gpu-lexer</code>) and compiled it straight into ~3,600 GSUB
+                lookups and ~48k glyphs inside Geist Mono (plus a slick <code>THME</code> variable
+                axis for themes). It guesses colors for almost any language without a picker, which
+                is genuinely fascinating.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: How It Works & Rough Edges (Open Editorial Prose) -->
+      <section id="how-it-works" class="band band-split" aria-labelledby="heading-how">
+        <div class="band-col-left">
+          <h2 id="heading-how" class="band-title">How it works</h2>
+          <p class="band-prose band-prose-muted">
+            Just OpenType color and substitution tables running inside the browser's text shaper (no
+            runtime tokenizer, no <code>&lt;span&gt;</code> tree). Nerdy
+            <a
+              href="https://github.com/paulirish/chromatype/blob/main/docs/how-it-works.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >compiler deep-dive ↗</a
+            >.
+          </p>
+          <p class="band-prose band-prose-muted">
+            If this all feels familiar, you probably saw Heikki Lotvonen's
+            <a
+              href="https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Font with Built-In Syntax Highlighting</a
+            >
+            from Aug 2024 (<a
+              href="https://github.com/hlotvonen/FontWithASyntaxHighlighter"
+              target="_blank"
+              rel="noopener noreferrer"
+              >GitHub</a
+            >). This turns that idea into a clientside compiler for any monospace font. Also worth
+            checking out:
+            <a
+              href="https://github.com/davatron5000/microlighter"
+              target="_blank"
+              rel="noopener noreferrer"
+              >MicroLighter</a
+            >.
+          </p>
+        </div>
+
+        <div class="band-col-right prose-stack">
+          <article class="prose-item">
+            <h3>Color without duplicating glyphs</h3>
+            <p>
+              <a
+                href="https://github.com/paulirish/chromatype/blob/main/src/colr-cpal.ts"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Empty COLR glyphs</a
+              >
+              point right back at your font's existing outlines, with Dark (palette 0) and Light
+              (palette 1) in one CPAL table. Since <code>cmap</code> and the backing text stay
+              untouched, copy-paste, Ctrl+F, and screen readers work just like plain text.
+            </p>
+          </article>
+
+          <article class="prose-item">
+            <h3>A tiny lexer inside GSUB</h3>
+            <p>
+              Each language compiles from an
+              <a
+                href="https://github.com/paulirish/chromatype/blob/main/src/grammar/ir.ts"
+                target="_blank"
+                rel="noopener noreferrer"
+                >OpenType grammar IR</a
+              >
+              into
+              <a
+                href="https://github.com/paulirish/chromatype/blob/main/src/gsub-compiler.ts"
+                target="_blank"
+                rel="noopener noreferrer"
+                >contextual substitution lookups</a
+              >
+              that run inside the text shaper during layout, scanning comments, strings, numbers,
+              keywords, types, and calls (<code>calt</code> for the default language,
+              <code>ss01</code>..<code>ss06</code> for any extra languages you bake in). Everything
+              is purely declarative OpenType tables (no HarfBuzz Wasm or executable code), and every
+              output passes browser OTS (OpenType Sanitizer).
+            </p>
+          </article>
+
+          <article class="prose-item">
+            <h3>Where it works</h3>
+            <p>
+              COLR and <code>font-palette</code> work across Chrome/Edge 101+, Firefox 107+, and
+              Safari 15.4+ (the CSS snippet above uses modern <code>light-dark()</code>) in
+              <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, and live
+              <code>&lt;textarea&gt;</code>. Grab the <code>.ttf</code> (via <code>▾</code>) for
+              local desktop apps (Word, Notepad, Firefox <code>userContent.css</code>); skip it for
+              terminals or IDEs though (they mostly ignore COLR or want ANSI).
+            </p>
+          </article>
+
+          <article class="prose-item">
+            <h3>Rough edges</h3>
+            <p>
+              OpenType shapes one visual line at a time, so multi-line <code>/* ... */</code>
+              comments and multi-line strings/templates reset at line breaks (including soft-wrapped
+              lines), and missing glyphs that trigger OS font fallback (like emoji/CJK) can split
+              the rest of that line's run. Only .ttf / .woff2 for now (no .otf yet), source coding
+              ligatures get replaced while highlighting is on, and check Reserved Font Names (OFL)
+              or commercial EULAs before redistributing patched fonts.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 4: Grammar Accuracy & Unsupported Caveats -->
+      <section id="languages" class="band band-split" aria-labelledby="heading-languages">
+        <div class="band-col-left">
+          <h2 id="heading-languages" class="band-title">How accurate is it?</h2>
+          <p class="band-prose">
+            Most font-based highlighters hand-tune rules for a small demo. Here, each language is a
+            <a
+              href="https://github.com/paulirish/chromatype/tree/main/src/grammar/languages"
+              target="_blank"
+              rel="noopener noreferrer"
+              >single-pass OpenType state machine</a
+            >
+            <a
+              href="https://github.com/paulirish/chromatype/blob/main/scripts/benchmark.ts"
+              target="_blank"
+              rel="noopener noreferrer"
+              >hill-climbed in HarfBuzz</a
+            >
+            against a real tokenizer: TypeScript's <code>ts.createScanner</code> for TS/JS, and
+            <a href="https://diffs.com/docs#highlights" target="_blank" rel="noopener noreferrer"
+              >@pierre/highlights</a
+            >
+            (mapping its 75 grammar token types into our 8 color slots) for the other six.
+          </p>
+          <p class="band-prose band-prose-muted">
+            Single-line accuracy hits <strong>99.2% to 100%</strong> on real-world test files with 0
+            monospace width errors. Beyond OpenType's newline reset, here's what each grammar skips.
+          </p>
+        </div>
+
+        <div class="band-col-right">
+          <div class="tradeoff-table-wrap">
+            <table class="tradeoff-table lang-table">
+              <thead>
+                <tr>
+                  <th scope="col">Language</th>
+                  <th scope="col" class="num">Token acc</th>
+                  <th scope="col">Unsupported syntax</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/typescript.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >TypeScript / JS</a
+                    >
+                  </th>
+                  <td class="num">99.7% <span class="row-sub">ts.createScanner</span></td>
+                  <td>
+                    Regex literals (<code>/…/g</code>), nested <code>{}</code> in <code>${…}</code>,
+                    JSX tags
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/json.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >JSON</a
+                    >
+                  </th>
+                  <td class="num">100.0% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>JSONC / JSON5 comments, distinct colors for keys vs values</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/html.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >HTML</a
+                    >
+                  </th>
+                  <td class="num">99.9% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>
+                    Embedded <code>&lt;script&gt;</code>/<code>&lt;style&gt;</code> languages,
+                    standalone <code>&gt;</code> lines
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/python.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Python</a
+                    >
+                  </th>
+                  <td class="num">99.9% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>Nested <code>{}</code> in f-strings, 1-letter type vars (<code>T</code>)</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/css.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >CSS</a
+                    >
+                  </th>
+                  <td class="num">100.0% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>Deeply nested selectors without <code>&amp;</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/sql.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >SQL</a
+                    >
+                  </th>
+                  <td class="num">99.4% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>Dialect extensions (PL/pgSQL, <code>$$</code> dollar-quotes)</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/bash.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Bash</a
+                    >
+                  </th>
+                  <td class="num">99.2% <span class="row-sub">@pierre/highlights</span></td>
+                  <td>
+                    Heredocs (<code>&lt;&lt;EOF</code>), nested <code>"$(…)"</code> command
+                    substitution
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
-      <p>
-        Extending Heikki Lotvonen’s
-        <a
-          href="https://blog.glyphdrawing.club/font-with-built-in-syntax-highlighting/"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Font with Built-In Syntax Highlighting</a
-        >
-        (<a
-          href="https://github.com/hlotvonen/FontWithASyntaxHighlighter"
-          target="_blank"
-          rel="noopener noreferrer"
-          >GitHub</a
-        >) OpenType <code>COLR</code>+<code>calt</code> techniques into a live compiler for any
-        monospace font.
-      </p>
+      <div class="container footer-inner">
+        <p>Made with ❤️ and 🤖 (lol) by Paul · Apache-2.0</p>
+        <div class="footer-links">
+          <a
+            href="https://github.com/hlotvonen/FontWithASyntaxHighlighter"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Lineage ↗</a
+          >
+          <a
+            href="https://github.com/paulirish/chromatype/tree/main/fonts"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Font licenses ↗</a
+          >
+          <a
+            href="https://github.com/paulirish/chromatype"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub ↗</a
+          >
+        </div>
+      </div>
     </footer>
 
     <div id="drag-overlay" class="drag-overlay" hidden aria-hidden="true">
       <div class="drag-overlay-box">
         <div class="drag-overlay-icon">↑</div>
         <div class="drag-overlay-title">Drop a monospace .ttf or .woff2 font</div>
-        <div class="drag-overlay-sub">Compiled locally in your browser via WebAssembly</div>
+        <div class="drag-overlay-sub">100% clientside. Nothing gets uploaded.</div>
       </div>
     </div>
 

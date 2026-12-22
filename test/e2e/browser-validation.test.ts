@@ -403,7 +403,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
       assert.equal(await page.locator("#specimen-shell").getAttribute("data-view"), "dark");
       const compileText = (await page.locator("#compile-indicator").textContent()) ?? "";
-      assert.match(compileText, /Built in \d+ ms/);
+      assert.match(compileText, /Patched in \d+ ms/);
       const bodyText = (await page.locator("body").textContent()) ?? "";
       assert.ok(!bodyText.includes("Monospace ✓"), "Monospace ✓ badge should be removed");
       assert.ok(!bodyText.includes("Keynote"), "Keynote focus should be removed");

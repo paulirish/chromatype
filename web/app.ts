@@ -23,7 +23,7 @@ interface CodeSample {
 
 const FALLBACK_FAMILY_NAME = "ChromaType Font";
 const COMPILE_FLASH_MS = 550;
-const IDLE_WOFF2_DELAY_MS = 280;
+const IDLE_WOFF2_DELAY_MS = 500;
 const DOWNLOAD_CTA_DEFAULT_LABEL = "Download Chroma’d .woff2";
 
 const SWATCH_BAR_BUCKETS: readonly ColoredBucket[] = ["kw", "str", "fn"];
@@ -79,7 +79,7 @@ const SAMPLES: readonly CodeSample[] = [
     label: "TypeScript",
     languageId: "typescript",
     code: [
-      'import type { Readable } from "node:stream"; // OpenType COLR + calt — zero runtime JS',
+      'import type { Readable } from "node:stream"; // OpenType COLR + calt (zero runtime JS)',
       '@Injectable("http-client") /* Inline comment with "str" and 42 */',
       "export class ApiClient<T extends object> {",
       '  private readonly base = "https://api.example.com/v2";',
@@ -126,6 +126,7 @@ interface AppState {
   lastWoff2: Uint8Array | null;
   lastWoff2CompressMs: number | null;
   baselineWoff2Bytes: number | null;
+  lastRawTtfSource: ArrayBuffer | null;
   lastStats: PatchFontStats | null;
   lastSourceBytes: number;
   activeFontFace: FontFace | null;
@@ -216,6 +217,7 @@ const state: AppState = {
   lastWoff2: null,
   lastWoff2CompressMs: null,
   baselineWoff2Bytes: null,
+  lastRawTtfSource: null,
   lastStats: null,
   lastSourceBytes: 0,
   activeFontFace: null,
@@ -227,6 +229,15 @@ const state: AppState = {
 
 const presetFontCache = new Map<string, ArrayBuffer>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+let woff2Worker: Worker | null = null;
+
+function getWoff2Worker(): Worker {
+  if (!woff2Worker) {
+    woff2Worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+    woff2Worker.addEventListener("message", handleWorkerMessage);
+  }
+  return woff2Worker;
+}
 
 let compileFlashTimer: number | null = null;
 let idleWoff2Timer: number | null = null;
@@ -266,9 +277,9 @@ function featureTagForLanguageIndex(index: number): string {
 
 function featureTagTooltip(tag: string): string {
   if (tag === "calt") {
-    return 'OpenType "calt" (Contextual Alternates) — default language, active automatically when this font is used.';
+    return 'OpenType "calt" (Contextual Alternates): default language, active automatically when this font is used.';
   }
-  return `OpenType "${tag}" (Stylistic Set) — packed in the same font. Activate in CSS with font-feature-settings: "calt" 0, "${tag}" 1.`;
+  return `OpenType "${tag}" (Stylistic Set): baked into the same font. Activate in CSS with font-feature-settings: "calt" 0, "${tag}" 1.`;
 }
 
 function isCompilePending(): boolean {
@@ -293,14 +304,14 @@ function showCompilingIndicator(): void {
   clearCompileFlashTimer();
   dom.compileIndicator.dataset.state = "compiling";
   dom.compileIndicator.dataset.flash = "false";
-  dom.compileIndicatorText.textContent = "Rebuilding…";
+  dom.compileIndicatorText.textContent = "Patching…";
 }
 
 function showCompiledIndicator(elapsedMs: number): void {
   clearCompileFlashTimer();
   const rounded = Math.max(1, Math.round(elapsedMs));
   dom.compileIndicator.dataset.state = "ready";
-  dom.compileIndicatorText.textContent = `Built in ${String(rounded)} ms`;
+  dom.compileIndicatorText.textContent = `Patched in ${String(rounded)} ms`;
   dom.compileIndicator.dataset.flash = "true";
   compileFlashTimer = window.setTimeout(() => {
     compileFlashTimer = null;
@@ -413,7 +424,7 @@ function renderLanguageGrid(): void {
         ? `Previewing ${lang.name} (${tag}). ${featureTagTooltip(tag)}`
         : `Preview ${lang.name} (${tag}) in the editor. ${featureTagTooltip(tag)}`;
     } else {
-      mainBtn.title = `Switch to ${lang.name} as the primary (calt) language, or click + to pack it alongside ${primaryLangName}.`;
+      mainBtn.title = `Switch to ${lang.name} as the primary (calt) language, or click + to bake it in alongside ${primaryLangName}.`;
     }
 
     const nameSpan = document.createElement("span");
@@ -438,12 +449,12 @@ function renderLanguageGrid(): void {
     cartBtn.dataset.langCart = lang.id;
     if (packed) {
       cartBtn.textContent = "×";
-      cartBtn.setAttribute("aria-label", `Remove ${lang.name} from font pack`);
-      cartBtn.title = `Remove ${lang.name} from this font pack`;
+      cartBtn.setAttribute("aria-label", `Remove ${lang.name} from font`);
+      cartBtn.title = `Remove ${lang.name} from this font`;
     } else {
       cartBtn.textContent = "+";
-      cartBtn.setAttribute("aria-label", `Add ${lang.name} to font pack`);
-      cartBtn.title = `Pack ${lang.name} into this font as OpenType ${nextExtraTag} (Stylistic Set) — ship multiple languages in one .woff2`;
+      cartBtn.setAttribute("aria-label", `Bake ${lang.name} into font`);
+      cartBtn.title = `Bake ${lang.name} into this font as OpenType ${nextExtraTag} (Stylistic Set) to ship multiple languages in one .woff2`;
     }
     cartBtn.addEventListener("click", () => {
       toggleLanguageInPack(lang.id, !packed);
@@ -526,7 +537,7 @@ function renderThemeGrid(): void {
     btn.setAttribute("role", "radio");
     btn.dataset.preset = preset.id;
     btn.setAttribute("aria-checked", String(selected));
-    btn.title = `${preset.name} — hover to preview live, click to bake into CPAL v1`;
+    btn.title = `${preset.name} (hover to preview live, click to bake into CPAL v1)`;
 
     const name = document.createElement("span");
     name.className = "theme-chip-name";
@@ -578,9 +589,12 @@ function renderStageHeaderState(): void {
 
   dom.syntaxToggleBtn.setAttribute("aria-pressed", String(state.syntaxEnabled));
   dom.syntaxToggleBtn.textContent = `Syntax (${tag}): ${state.syntaxEnabled ? "On" : "Off"}`;
-  dom.syntaxToggleBtn.title = `font-feature-settings: ${cssVal} — toggle OpenType syntax highlighting on/off without recompiling`;
+  dom.syntaxToggleBtn.title = `font-feature-settings: ${cssVal} (toggle OpenType syntax highlighting on/off without recompiling)`;
 
   document.documentElement.style.setProperty("--preview-features", cssVal);
+  dom.editor.dataset.syntax = state.syntaxEnabled ? "on" : "off";
+  dom.editor.style.fontFeatureSettings = cssVal;
+  dom.editor.style.fontVariantLigatures = state.syntaxEnabled ? "contextual" : "none";
 }
 
 function applyViewMode(mode: SpecimenPolarity): void {
@@ -693,15 +707,16 @@ function renderEmbedCss(): void {
     "@font-face {",
     `  font-family: "${escapedFamily}";`,
     `  src: url("./${fileBase}.woff2") format("woff2");`,
+    "  font-display: swap;",
     "}",
     "",
     ":root {",
-    "  color-scheme: light dark;",
     "  --code-palette: dark;",
     "  @media (prefers-color-scheme: light) { --code-palette: light; }",
     "}",
     "",
     "pre, code, textarea {",
+    "  color-scheme: light dark;",
     `  font-family: "${escapedFamily}", monospace;`,
     "  font-palette: var(--code-palette);",
     '  font-feature-settings: "calt" 1;',
@@ -977,8 +992,19 @@ function requestWoff2Export(triggerDownload = true): void {
   state.nextRequestId += 1;
   woff2ExportMeta.set(id, { buildId: state.lastCompiledBuildId, triggerDownload });
   const ttfCopy = state.lastTtf.slice().buffer;
-  const req: WorkerRequest = { type: "export-woff2", id, ttf: ttfCopy };
-  worker.postMessage(req, [ttfCopy]);
+  const transfer: Transferable[] = [ttfCopy];
+  const req: WorkerRequest = {
+    type: "export-woff2",
+    id,
+    ttf: ttfCopy,
+    baselineWoff2Bytes: state.baselineWoff2Bytes ?? undefined,
+  };
+  if (state.baselineWoff2Bytes === null && state.lastRawTtfSource) {
+    const sourceCopy = state.lastRawTtfSource.slice(0);
+    req.sourceTtf = sourceCopy;
+    transfer.push(sourceCopy);
+  }
+  getWoff2Worker().postMessage(req, transfer);
 }
 
 function scheduleBackgroundWoff2(): void {
@@ -1022,10 +1048,9 @@ async function applyCompiledResult(
   document.fonts.add(face);
   const prevFace = state.activeFontFace;
   state.activeFontFace = face;
-  document.documentElement.style.setProperty(
-    "--preview-font-family",
-    `"${runtimeFamily}", ui-monospace, SFMono-Regular, Menlo, monospace`,
-  );
+  const previewFamily = `"${runtimeFamily}", ui-monospace, SFMono-Regular, Menlo, monospace`;
+  document.documentElement.style.setProperty("--preview-font-family", previewFamily);
+  dom.editor.style.fontFamily = previewFamily;
   if (prevFace) {
     document.fonts.delete(prevFace);
   }
@@ -1038,12 +1063,17 @@ async function applyCompiledResult(
     state.activeFileName = loadMeta.fileName;
     state.activeFormat = msg.stats.inputFormat;
     state.activeIsProportionalOverride = loadMeta.allowProportional;
+    state.lastRawTtfSource = msg.stats.inputFormat === "ttf" ? loadMeta.rawBytes : null;
     if (loadMeta.presetId === null) {
       state.familyName = msg.stats.familyName;
       dom.downloadFamilyLabel.textContent = state.familyName;
     }
     renderFontPresets(null);
     renderDropzoneState();
+  }
+
+  if (msg.baselineWoff2Bytes !== undefined && msg.baselineWoff2Bytes > 0) {
+    state.baselineWoff2Bytes = msg.baselineWoff2Bytes;
   }
 
   state.lastTtf = ttfBytes;
@@ -1075,7 +1105,7 @@ async function applyCompiledResult(
   }
 }
 
-worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
+function handleWorkerMessage(event: MessageEvent<WorkerResponse>): void {
   const msg = event.data;
   if (msg.type === "compiled") {
     void applyCompiledResult(msg).catch((err: unknown) => {
@@ -1162,14 +1192,16 @@ worker.addEventListener("message", (event: MessageEvent<WorkerResponse>) => {
       showProportionalWarning(
         loadMeta.fileName,
         loadMeta.rawBytes,
-        `Not monospaced — ${loadMeta.fileName} has variable character widths, so alignment may look uneven.`,
+        `Not monospaced: ${loadMeta.fileName} has variable character widths, so alignment may look uneven.`,
       );
       return;
     }
 
     showDropzoneError(msg.message);
   }
-});
+}
+
+worker.addEventListener("message", handleWorkerMessage);
 
 async function handleUploadedFile(file: File): Promise<void> {
   hideDropzoneAlerts();
@@ -1186,6 +1218,16 @@ function wireEvents(): void {
 
   dom.dropzone.addEventListener("click", () => {
     dom.fileInput.click();
+  });
+
+  dom.dropzone.addEventListener("keydown", (e) => {
+    if (e.target !== dom.dropzone) {
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      dom.fileInput.click();
+    }
   });
 
   dom.fileInput.addEventListener("change", () => {

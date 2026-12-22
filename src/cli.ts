@@ -21,7 +21,7 @@ function formatUsage(): string {
     `  --output <path>       Output .ttf (also writes sibling .woff2) or .woff2 path (default: ${DEFAULT_OUTPUT})`,
     '  --name <family>       Output font family name (default: "<OriginalFamily> Chroma")',
     '  --lang <list>         Comma-separated language IDs (default: "typescript"; e.g. "typescript,json")',
-    '  --theme <id>          Palette preset: default | owl | tokyo-night | catppuccin | solarized | github-high-contrast (default: "default")',
+    '  --theme <id>          Palette preset: default | owl | tokyo-night | catppuccin | github-high-contrast (default: "default")',
     "  --emit-glyph-names    Emit post v2.0 debug glyph names instead of compact post v3.0",
     "  --allow-proportional  Allow non-monospace fonts without failing",
     "  -h, --help            Show this help text",
