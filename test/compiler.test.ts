@@ -20,6 +20,7 @@ import {
   verifySfntChecksums,
 } from "../src/sfnt.ts";
 import { FontShaper, parseHmtxTable } from "../src/shaper.ts";
+import { compressWoff2, decompressWoff2 } from "../src/woff2.ts";
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const JETBRAINS_PATH = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
@@ -620,5 +621,32 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
       assert.equal(shaper.shape("SELECT COUNT(*) FROM t;", ["-calt", "+ss05"])[0]?.bucket, "kw");
       assert.equal(shaper.shape("export FOO=1", ["-calt", "+ss06"])[0]?.bucket, "kw");
     }
+  });
+
+  it("compressWoff2 and decompressWoff2 return detached buffers unaffected by subsequent calls", async () => {
+    const jb = new Uint8Array(readFileSync(JETBRAINS_PATH));
+    const inc = new Uint8Array(
+      readFileSync(resolve(REPO_ROOT, "fonts", "Inconsolata-Variable.ttf")),
+    );
+
+    const w1 = await compressWoff2(jb);
+    const w1Copy = w1.slice();
+    const w2 = await compressWoff2(inc);
+    assert.notEqual(w1.buffer, w2.buffer, "compressWoff2 must not alias shared wasm HEAPU8");
+    assert.equal(
+      Buffer.compare(w1, w1Copy),
+      0,
+      "first compressWoff2 buffer was mutated by second call",
+    );
+
+    const d1 = await decompressWoff2(w1);
+    const d1Copy = d1.slice();
+    const d2 = await decompressWoff2(w2);
+    assert.notEqual(d1.buffer, d2.buffer, "decompressWoff2 must not alias shared wasm HEAPU8");
+    assert.equal(
+      Buffer.compare(d1, d1Copy),
+      0,
+      "first decompressWoff2 buffer was mutated by second call",
+    );
   });
 });
