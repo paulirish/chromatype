@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,16 +9,19 @@ import { COLORED_BUCKETS, patchFont } from "./index.ts";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_INPUT = resolve(REPO_ROOT, "fonts", "JetBrainsMono-Regular.ttf");
 const DEFAULT_OUTPUT = resolve(REPO_ROOT, "dist", "chromatype.ttf");
+const HAS_REPO_DEFAULTS = existsSync(DEFAULT_INPUT);
 
 function formatUsage(): string {
+  const inputDesc = HAS_REPO_DEFAULTS ? `default: ${DEFAULT_INPUT}` : "required";
+  const outputDesc = HAS_REPO_DEFAULTS ? `default: ${DEFAULT_OUTPUT}` : "required";
   return [
     "Usage: chromatype [options]",
     "",
     "Compile a monospace .ttf or .woff2 font into a COLR/CPAL + GSUB syntax-highlighting font.",
     "",
     "Options:",
-    `  --input <path>        Input .ttf or .woff2 font (default: ${DEFAULT_INPUT})`,
-    `  --output <path>       Output .ttf (also writes sibling .woff2) or .woff2 path (default: ${DEFAULT_OUTPUT})`,
+    `  --input <path>        Input .ttf or .woff2 font (${inputDesc})`,
+    `  --output <path>       Output .ttf (also writes sibling .woff2) or .woff2 path (${outputDesc})`,
     '  --name <family>       Output font family name (default: "<OriginalFamily> Chroma")',
     '  --lang <list>         Comma-separated language IDs (default: "typescript"; e.g. "typescript,json")',
     '  --theme <id>          Palette preset: default | owl | tokyo-night | catppuccin | github-high-contrast | gruvbox (default: "default")',
@@ -40,8 +43,8 @@ export async function runCli(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
     options: {
-      input: { type: "string", default: DEFAULT_INPUT },
-      output: { type: "string", default: DEFAULT_OUTPUT },
+      input: { type: "string", ...(HAS_REPO_DEFAULTS ? { default: DEFAULT_INPUT } : {}) },
+      output: { type: "string", ...(HAS_REPO_DEFAULTS ? { default: DEFAULT_OUTPUT } : {}) },
       name: { type: "string" },
       lang: { type: "string", default: "typescript" },
       theme: { type: "string", default: "default" },
@@ -55,6 +58,11 @@ export async function runCli(argv: string[]): Promise<number> {
   if (values.help) {
     process.stdout.write(`${formatUsage()}\n`);
     return 0;
+  }
+
+  if (!values.input || !values.output) {
+    process.stderr.write(`Error: --input and --output are required.\n\n${formatUsage()}\n`);
+    return 2;
   }
 
   const inputPath = resolve(process.cwd(), values.input);
