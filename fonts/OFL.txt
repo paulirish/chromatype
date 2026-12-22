@@ -1,6 +1,11 @@
+Copyright 2014-2020 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
+Copyright 2017 IBM Corp. All rights reserved.
+Copyright 2006 The Inconsolata Project Authors (https://github.com/cyrealtype/Inconsolata)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)
+© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
+These Font Softwares are licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
 

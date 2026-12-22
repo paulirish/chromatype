@@ -5,6 +5,26 @@
   "packageManager": "pnpm@12.6.0",
   "description": "OpenType COLR/CPAL + GSUB font compiler that bakes syntax highlighting directly into any monospace TrueType/WOFF2 font.",
   "license": "Apache-2.0",
+  "author": "Paul Irish",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulirish/chromatype.git"
+  },
+  "homepage": "https://github.com/paulirish/chromatype#readme",
+  "bugs": {
+    "url": "https://github.com/paulirish/chromatype/issues"
+  },
+  "keywords": [
+    "opentype",
+    "colr",
+    "cpal",
+    "gsub",
+    "font",
+    "woff2",
+    "ttf",
+    "syntax-highlighting",
+    "monospace"
+  ],
   "engines": {
     "node": ">=24"
   },
