@@ -1,5 +1,5 @@
 {
-  "name": "chromatype",
+  "name": "@paulirish/chromatype",
   "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@12.6.0",

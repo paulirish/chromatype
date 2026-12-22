@@ -97,7 +97,7 @@ node src/cli.ts \
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
-import { patchFont } from "chromatype";
+import { patchFont } from "@paulirish/chromatype";
 
 const input = await readFile("Inconsolata-Variable.ttf");
 const { ttf, woff2, stats } = await patchFont(input, {

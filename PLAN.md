@@ -40,7 +40,7 @@ Roadmap, completed milestones, and open engineering tracks for **ChromaType** (`
 - [ ] **Static Site Deploy & npm Release**:
   - [x] Add GitHub Pages deployment workflow (`.github/workflows/deploy-pages.yml`, SHA-pinned, `zizmor`-audited) publishing `site/` on push to `main` (verified under `/chromatype/` subpath).
   - [ ] Enable GitHub Pages (Source: GitHub Actions) on the GitHub repo once pushed.
-  - [ ] Verify `npm pack --dry-run` tarball contents and publish `chromatype` to npm (with Trusted Publishing / OIDC).
+  - [ ] Verify `npm pack --dry-run` tarball contents and publish `@paulirish/chromatype` to npm (with Trusted Publishing / OIDC).
 
 ### Phase 5: Multi-Language Expansion (Oracle-Driven) (Completed)
 All 7 everyday programming/markup languages pack cleanly into a single font (`calt` + `ss01`–`ss06`, `117 ms` compile, `60 ms` in browser Web Worker, `< 37%` of `uint16` `LookupList` headroom), verified against frozen corpora via `@pierre/highlights` (`ts.createScanner` for TypeScript) and Chrome OTS + Dark/Light RGB pixel probes:
