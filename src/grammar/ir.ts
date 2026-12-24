@@ -470,6 +470,7 @@ export interface CallCascadeLookupOptions {
   atlas: GlyphAtlas;
   prefix: string;
   identChars: string;
+  triggerChar?: string;
   targetLookup?: string;
   targetBucket?: ColoredBucket;
   passes?: number;
@@ -477,7 +478,7 @@ export interface CallCascadeLookupOptions {
 }
 
 /**
- * Highlight function/call identifiers before `(` via a chunked right-to-left cascade
+ * Highlight identifiers before a trigger char (default `(`) via a chunked right-to-left cascade
  * (default 5 passes x 8 chars = up to 40 chars) without split-coloring long identifiers.
  * Must run after numeric literal highlighting so standalone digits before `(` are already `.num`.
  */
@@ -489,6 +490,7 @@ export function buildCallCascadeLookups(options: CallCascadeLookupOptions): {
     atlas,
     prefix,
     identChars,
+    triggerChar = "(",
     targetLookup = "to_fn",
     targetBucket = "fn",
     passes = 5,
@@ -496,12 +498,12 @@ export function buildCallCascadeLookups(options: CallCascadeLookupOptions): {
   } = options;
   const ident = atlas.charsGids(identChars);
   const coloredIdent = atlas.charsGids(identChars, targetBucket);
-  const parenLeft: GlyphSet = [atlas.charGid("(")];
+  const trigger: GlyphSet = [atlas.charGid(triggerChar)];
   const lookups: GsubLookupSpec[] = [];
   const names: string[] = [];
 
   for (let pass = 1; pass <= passes; pass += 1) {
-    const lookahead = pass === 1 ? parenLeft : coloredIdent;
+    const lookahead = pass === 1 ? trigger : coloredIdent;
     const rules: ChainRuleSpec[] = [];
     for (let len = chunkSize; len >= 1; len -= 1) {
       const input: GlyphSet[] = Array.from({ length: len }, () => ident);

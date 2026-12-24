@@ -565,8 +565,8 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
     }
   });
 
-  it("packs all 7 languages into static and variable fonts within uint16 LookupList headroom", async () => {
-    const all7 = ["typescript", "json", "html", "python", "css", "sql", "bash"];
+  it("packs all 8 languages into static and variable fonts within uint16 LookupList headroom", async () => {
+    const all8 = ["typescript", "json", "html", "python", "css", "sql", "bash", "go"];
     const fontPaths = [
       JETBRAINS_PATH,
       resolve(REPO_ROOT, "fonts", "FiraCode-Variable.ttf"),
@@ -578,7 +578,7 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
     for (const fontPath of fontPaths) {
       const raw = new Uint8Array(readFileSync(fontPath));
       const result = await patchFont(raw, {
-        languages: all7,
+        languages: all8,
         includeWoff2: true,
       });
 
@@ -586,14 +586,23 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
       assert.ok(result.woff2 && result.woff2.byteLength > 20_000, "expected compressed WOFF2");
       assert.ok(
         result.woff2.byteLength < 300_000,
-        `7-lang WOFF2 unexpectedly large on ${fontPath}: ${result.woff2.byteLength} bytes`,
+        `8-lang WOFF2 unexpectedly large on ${fontPath}: ${result.woff2.byteLength} bytes`,
       );
 
       const shaper = FontShaper.fromBytes(result.ttf, fontPath);
       assert.equal(verifyGvarSync(shaper.tables).ok, true, `gvar sync failed on ${fontPath}`);
 
       const gsub = shaper.getGsubHeader();
-      assert.deepEqual(gsub.featureTags, ["calt", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06"]);
+      assert.deepEqual(gsub.featureTags, [
+        "calt",
+        "ss01",
+        "ss02",
+        "ss03",
+        "ss04",
+        "ss05",
+        "ss06",
+        "ss07",
+      ]);
 
       // Assert comfortable uint16 headroom for LookupList lookup offset entries (< 60,000 / 65,535)
       const gsubBytes = shaper.requireTable("GSUB");
@@ -620,6 +629,7 @@ describe("Pure-TS OpenType compiler invariants & multi-language packing", () => 
       assert.equal(shaper.shape("@media (min-width: 1px)", ["-calt", "+ss04"])[0]?.bucket, "kw");
       assert.equal(shaper.shape("SELECT COUNT(*) FROM t;", ["-calt", "+ss05"])[0]?.bucket, "kw");
       assert.equal(shaper.shape("export FOO=1", ["-calt", "+ss06"])[0]?.bucket, "kw");
+      assert.equal(shaper.shape("func main() {}", ["-calt", "+ss07"])[0]?.bucket, "kw");
     }
   });
 
