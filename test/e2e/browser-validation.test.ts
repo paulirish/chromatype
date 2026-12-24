@@ -78,13 +78,13 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
     }
   });
 
-  it("packs all 7 languages (calt + ss01..ss06) and passes Chrome OTS + RGB pixel probes on every language", async () => {
+  it("packs all 8 languages (calt + ss01..ss07) and passes Chrome OTS + RGB pixel probes on every language", async () => {
     const raw = new Uint8Array(readFileSync(JETBRAINS_PATH));
     const packed = await patchFont(raw, {
-      languages: ["typescript", "json", "html", "python", "css", "sql", "bash"],
+      languages: ["typescript", "json", "html", "python", "css", "sql", "bash", "go"],
       includeWoff2: true,
     });
-    assert.ok(packed.woff2, "Expected compressed 7-language WOFF2");
+    assert.ok(packed.woff2, "Expected compressed 8-language WOFF2");
 
     const langProbes = [
       {
@@ -178,6 +178,37 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
           { line: 'export X="hi $USER" # cmt', token: "# cmt", expected: "cmt" as const },
         ],
       },
+      {
+        lang: "go",
+        features: '"calt" 0, "ss07" 1',
+        spans: [
+          {
+            line: 'func main() { n := 0x1p-2; fmt.Println("ok") } // hi',
+            token: "func",
+            expected: "kw" as const,
+          },
+          {
+            line: 'func main() { n := 0x1p-2; fmt.Println("ok") } // hi',
+            token: "0x1p-2",
+            expected: "num" as const,
+          },
+          {
+            line: 'func main() { n := 0x1p-2; fmt.Println("ok") } // hi',
+            token: "Println",
+            expected: "fn" as const,
+          },
+          {
+            line: 'func main() { n := 0x1p-2; fmt.Println("ok") } // hi',
+            token: '"ok"',
+            expected: "str" as const,
+          },
+          {
+            line: 'func main() { n := 0x1p-2; fmt.Println("ok") } // hi',
+            token: "// hi",
+            expected: "cmt" as const,
+          },
+        ],
+      },
     ];
 
     const page = await context.newPage();
@@ -186,7 +217,7 @@ describe("Headless Chrome E2E validation (OTS, Canvas RGB Probe, Live <textarea>
         const probe = await runCanvasColorProbe({
           page,
           fontBytes: packed.woff2,
-          fontFamily: `All7_${spec.lang}`,
+          fontFamily: `All8_${spec.lang}`,
           fontFeatureSettings: spec.features,
           spans: spec.spans,
         });

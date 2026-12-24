@@ -380,7 +380,7 @@
             the patched .woff2 next to your stylesheet and wire <code>font-palette</code> to
             <code>prefers-color-scheme</code>. This is our recommended CSS setup, but feel free to
             adapt. Any extra languages you added turn on per block with
-            <code>ss01</code>..<code>ss06</code>.
+            <code>ss01</code>..<code>ss07</code>.
           </p>
           <p class="band-prose band-prose-muted">
             Want to re-theme a font in 0ms without rebuilding it? Can do. (CSS is so rad these
@@ -653,7 +653,7 @@
               >
               that run inside the text shaper during layout, scanning comments, strings, numbers,
               keywords, types, and calls (<code>calt</code> for the default language,
-              <code>ss01</code>..<code>ss06</code> for any extra languages you bake in). Everything
+              <code>ss01</code>..<code>ss07</code> for any extra languages you bake in). Everything
               is purely declarative OpenType tables (no HarfBuzz Wasm or executable code), and every
               output passes browser OTS (OpenType Sanitizer).
             </p>
@@ -823,6 +823,20 @@
                   <td>
                     Heredocs (<code>&lt;&lt;EOF</code>), nested <code>"$(…)"</code> command
                     substitution
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <a
+                      href="https://github.com/paulirish/chromatype/blob/main/src/grammar/languages/go.ts"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >Go</a
+                    >
+                  </th>
+                  <td class="num">99.6% <span class="row-sub">go/parser</span></td>
+                  <td>
+                    Qualified <code>pkg.Type</code> vs <code>val.Field</code>, shadowed builtins
                   </td>
                 </tr>
               </tbody>

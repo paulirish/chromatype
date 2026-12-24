@@ -1,0 +1,1544 @@
+{
+  "oracle": "go/parser",
+  "goVersion": "go1.27.4",
+  "sourceSha256": "3db4fba050572fab4e631f259f8d33b28c3840c0dca045eaea8216e9f2196106",
+  "lines": [
+    {
+      "lineIndex": 0,
+      "tokens": [[0, 102, "cmt", "comment"]]
+    },
+    {
+      "lineIndex": 1,
+      "tokens": [
+        [0, 7, "kw", "keyword"],
+        [8, 12, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 2,
+      "tokens": []
+    },
+    {
+      "lineIndex": 3,
+      "tokens": [
+        [0, 6, "kw", "keyword"],
+        [7, 8, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 4,
+      "tokens": [[1, 10, "str", "string"]]
+    },
+    {
+      "lineIndex": 5,
+      "tokens": [[1, 16, "str", "string"]]
+    },
+    {
+      "lineIndex": 6,
+      "tokens": [[1, 9, "str", "string"]]
+    },
+    {
+      "lineIndex": 7,
+      "tokens": [[1, 6, "str", "string"]]
+    },
+    {
+      "lineIndex": 8,
+      "tokens": [
+        [1, 2, "plain", "identifier"],
+        [3, 14, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 9,
+      "tokens": [[1, 7, "str", "string"]]
+    },
+    {
+      "lineIndex": 10,
+      "tokens": [[1, 7, "str", "string"]]
+    },
+    {
+      "lineIndex": 11,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 12,
+      "tokens": []
+    },
+    {
+      "lineIndex": 13,
+      "tokens": [
+        [0, 5, "kw", "keyword"],
+        [6, 7, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 14,
+      "tokens": [
+        [1, 11, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 19, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 15,
+      "tokens": [
+        [1, 15, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 22, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 16,
+      "tokens": [
+        [1, 8, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 29, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 17,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 30, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 18,
+      "tokens": [
+        [1, 8, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 23, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 19,
+      "tokens": [
+        [1, 14, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 22, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 20,
+      "tokens": [
+        [1, 11, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 24, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 21,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 22,
+      "tokens": []
+    },
+    {
+      "lineIndex": 23,
+      "tokens": [
+        [0, 5, "kw", "keyword"],
+        [6, 7, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 24,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [10, 16, "type", "type"],
+        [17, 18, "op", "operator"],
+        [19, 20, "num", "number"],
+        [21, 23, "op", "operator"],
+        [24, 28, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 25,
+      "tokens": [[1, 12, "plain", "identifier"]]
+    },
+    {
+      "lineIndex": 26,
+      "tokens": [[1, 13, "plain", "identifier"]]
+    },
+    {
+      "lineIndex": 27,
+      "tokens": [[1, 10, "plain", "identifier"]]
+    },
+    {
+      "lineIndex": 28,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 29,
+      "tokens": []
+    },
+    {
+      "lineIndex": 30,
+      "tokens": [
+        [0, 3, "kw", "keyword"],
+        [4, 24, "plain", "identifier"],
+        [25, 26, "op", "operator"],
+        [27, 33, "plain", "identifier"],
+        [33, 34, "op", "operator"],
+        [34, 37, "fn", "fn"],
+        [37, 38, "op", "operator"],
+        [38, 58, "str", "string"],
+        [58, 59, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 31,
+      "tokens": []
+    },
+    {
+      "lineIndex": 32,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 12, "type", "type"],
+        [13, 22, "kw", "keyword"],
+        [23, 24, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 33,
+      "tokens": [
+        [1, 2, "op", "operator"],
+        [2, 5, "type", "type"],
+        [6, 7, "op", "operator"],
+        [8, 9, "op", "operator"],
+        [9, 14, "type", "type"],
+        [15, 16, "op", "operator"],
+        [17, 18, "op", "operator"],
+        [18, 25, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 34,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 35,
+      "tokens": []
+    },
+    {
+      "lineIndex": 36,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 17, "type", "type"],
+        [18, 24, "kw", "keyword"],
+        [25, 26, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 37,
+      "tokens": [
+        [1, 11, "plain", "identifier"],
+        [12, 18, "type", "type"],
+        [30, 50, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 38,
+      "tokens": [
+        [1, 10, "plain", "identifier"],
+        [12, 15, "type", "type"],
+        [30, 49, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 39,
+      "tokens": [
+        [1, 10, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [13, 14, "op", "operator"],
+        [14, 20, "type", "type"],
+        [30, 58, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 40,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [13, 19, "type", "type"],
+        [30, 47, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 41,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [12, 15, "kw", "keyword"],
+        [15, 16, "op", "operator"],
+        [16, 22, "type", "type"],
+        [22, 23, "op", "operator"],
+        [23, 29, "type", "type"],
+        [30, 47, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 42,
+      "tokens": [
+        [1, 3, "plain", "identifier"],
+        [12, 16, "type", "type"],
+        [30, 41, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 43,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 44,
+      "tokens": []
+    },
+    {
+      "lineIndex": 45,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 6, "op", "operator"],
+        [6, 7, "plain", "identifier"],
+        [8, 20, "type", "type"],
+        [20, 21, "op", "operator"],
+        [22, 28, "fn", "fn"],
+        [28, 29, "op", "operator"],
+        [29, 30, "op", "operator"],
+        [31, 38, "type", "type"],
+        [39, 40, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 46,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 15, "type", "type"],
+        [15, 16, "op", "operator"],
+        [16, 17, "plain", "identifier"],
+        [17, 18, "op", "operator"],
+        [18, 27, "plain", "identifier"],
+        [27, 28, "op", "operator"],
+        [29, 30, "op", "operator"],
+        [31, 37, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 47,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 48,
+      "tokens": []
+    },
+    {
+      "lineIndex": 49,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 6, "op", "operator"],
+        [6, 7, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 21, "type", "type"],
+        [21, 22, "op", "operator"],
+        [23, 30, "fn", "fn"],
+        [30, 31, "op", "operator"],
+        [31, 32, "op", "operator"],
+        [33, 39, "type", "type"],
+        [40, 41, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 50,
+      "tokens": [
+        [1, 4, "plain", "identifier"],
+        [5, 7, "op", "operator"],
+        [8, 19, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 51,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [12, 19, "fn", "fn"],
+        [19, 20, "op", "operator"],
+        [20, 28, "str", "string"],
+        [28, 29, "op", "operator"],
+        [29, 32, "plain", "identifier"],
+        [32, 33, "op", "operator"],
+        [33, 45, "str", "string"],
+        [45, 46, "op", "operator"],
+        [47, 48, "plain", "identifier"],
+        [48, 49, "op", "operator"],
+        [49, 59, "plain", "identifier"],
+        [59, 60, "op", "operator"],
+        [61, 62, "plain", "identifier"],
+        [62, 63, "op", "operator"],
+        [63, 72, "plain", "identifier"],
+        [72, 73, "op", "operator"],
+        [74, 75, "plain", "identifier"],
+        [75, 76, "op", "operator"],
+        [76, 82, "fn", "fn"],
+        [82, 83, "op", "operator"],
+        [83, 84, "op", "operator"],
+        [84, 85, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 52,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 53,
+      "tokens": []
+    },
+    {
+      "lineIndex": 54,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 18, "fn", "fn"],
+        [18, 19, "op", "operator"],
+        [19, 22, "plain", "identifier"],
+        [23, 24, "op", "operator"],
+        [24, 25, "op", "operator"],
+        [25, 29, "type", "type"],
+        [29, 30, "op", "operator"],
+        [31, 32, "op", "operator"],
+        [32, 44, "type", "type"],
+        [44, 45, "op", "operator"],
+        [46, 51, "type", "type"],
+        [51, 52, "op", "operator"],
+        [53, 54, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 55,
+      "tokens": [
+        [1, 4, "kw", "keyword"],
+        [5, 8, "plain", "identifier"],
+        [9, 21, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 56,
+      "tokens": [
+        [1, 3, "kw", "keyword"],
+        [4, 7, "plain", "identifier"],
+        [8, 10, "op", "operator"],
+        [11, 15, "plain", "identifier"],
+        [15, 16, "op", "operator"],
+        [16, 25, "fn", "fn"],
+        [25, 26, "op", "operator"],
+        [26, 29, "plain", "identifier"],
+        [29, 30, "op", "operator"],
+        [31, 32, "op", "operator"],
+        [32, 35, "plain", "identifier"],
+        [35, 36, "op", "operator"],
+        [36, 37, "op", "operator"],
+        [38, 41, "plain", "identifier"],
+        [42, 44, "op", "operator"],
+        [45, 48, "num", "constant.builtin"],
+        [49, 50, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 57,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 21, "type", "type"],
+        [21, 22, "op", "operator"],
+        [22, 23, "op", "operator"],
+        [23, 24, "op", "operator"],
+        [25, 28, "plain", "identifier"],
+        [28, 29, "op", "operator"],
+        [29, 35, "fn", "fn"],
+        [35, 36, "op", "operator"],
+        [36, 57, "str", "string"],
+        [57, 58, "op", "operator"],
+        [59, 62, "plain", "identifier"],
+        [62, 63, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 58,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 59,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [13, 16, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 60,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 61,
+      "tokens": []
+    },
+    {
+      "lineIndex": 62,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 15, "type", "type"],
+        [15, 16, "op", "operator"],
+        [16, 17, "type", "type"],
+        [18, 28, "type", "type"],
+        [28, 29, "op", "operator"],
+        [30, 31, "type", "type"],
+        [32, 35, "type", "type"],
+        [35, 36, "op", "operator"],
+        [37, 43, "kw", "keyword"],
+        [44, 45, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 63,
+      "tokens": [
+        [1, 3, "plain", "identifier"],
+        [10, 14, "plain", "identifier"],
+        [14, 15, "op", "operator"],
+        [15, 22, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 64,
+      "tokens": [
+        [1, 6, "plain", "identifier"],
+        [10, 13, "kw", "keyword"],
+        [13, 14, "op", "operator"],
+        [14, 15, "type", "type"],
+        [15, 16, "op", "operator"],
+        [16, 17, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 65,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [10, 13, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 66,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 67,
+      "tokens": []
+    },
+    {
+      "lineIndex": 68,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 18, "fn", "fn"],
+        [18, 19, "op", "operator"],
+        [19, 20, "type", "type"],
+        [21, 31, "type", "type"],
+        [31, 32, "op", "operator"],
+        [33, 34, "type", "type"],
+        [35, 38, "type", "type"],
+        [38, 39, "op", "operator"],
+        [39, 40, "op", "operator"],
+        [40, 48, "plain", "identifier"],
+        [49, 52, "type", "type"],
+        [52, 53, "op", "operator"],
+        [54, 55, "op", "operator"],
+        [55, 65, "type", "type"],
+        [65, 66, "op", "operator"],
+        [66, 67, "type", "type"],
+        [67, 68, "op", "operator"],
+        [69, 70, "type", "type"],
+        [70, 71, "op", "operator"],
+        [72, 73, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 69,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 9, "op", "operator"],
+        [9, 19, "type", "type"],
+        [19, 20, "op", "operator"],
+        [20, 21, "type", "type"],
+        [21, 22, "op", "operator"],
+        [23, 24, "type", "type"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"],
+        [26, 31, "plain", "identifier"],
+        [31, 32, "op", "operator"],
+        [33, 37, "fn", "fn"],
+        [37, 38, "op", "operator"],
+        [38, 41, "kw", "keyword"],
+        [41, 42, "op", "operator"],
+        [42, 43, "type", "type"],
+        [43, 44, "op", "operator"],
+        [44, 45, "type", "type"],
+        [45, 46, "op", "operator"],
+        [47, 55, "plain", "identifier"],
+        [55, 56, "op", "operator"],
+        [56, 57, "op", "operator"],
+        [58, 66, "plain", "identifier"],
+        [66, 67, "op", "operator"],
+        [68, 76, "plain", "identifier"],
+        [76, 77, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 70,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 71,
+      "tokens": []
+    },
+    {
+      "lineIndex": 72,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 6, "op", "operator"],
+        [6, 7, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 19, "type", "type"],
+        [19, 20, "op", "operator"],
+        [20, 21, "type", "type"],
+        [21, 22, "op", "operator"],
+        [23, 24, "type", "type"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"],
+        [27, 30, "fn", "fn"],
+        [30, 31, "op", "operator"],
+        [31, 34, "plain", "identifier"],
+        [35, 36, "type", "type"],
+        [36, 37, "op", "operator"],
+        [38, 39, "op", "operator"],
+        [39, 40, "type", "type"],
+        [40, 41, "op", "operator"],
+        [42, 46, "type", "type"],
+        [46, 47, "op", "operator"],
+        [48, 49, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 73,
+      "tokens": [
+        [1, 2, "plain", "identifier"],
+        [2, 3, "op", "operator"],
+        [3, 5, "plain", "identifier"],
+        [5, 6, "op", "operator"],
+        [6, 11, "fn", "fn"],
+        [11, 12, "op", "operator"],
+        [12, 13, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 74,
+      "tokens": [
+        [1, 6, "kw", "keyword"],
+        [7, 8, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [12, 19, "fn", "fn"],
+        [19, 20, "op", "operator"],
+        [20, 21, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 75,
+      "tokens": [
+        [1, 2, "plain", "identifier"],
+        [2, 3, "op", "operator"],
+        [4, 6, "plain", "identifier"],
+        [7, 9, "op", "operator"],
+        [10, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [12, 17, "plain", "identifier"],
+        [17, 18, "op", "operator"],
+        [18, 21, "plain", "identifier"],
+        [21, 22, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 76,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 9, "plain", "identifier"],
+        [9, 10, "op", "operator"],
+        [11, 13, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 77,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 78,
+      "tokens": []
+    },
+    {
+      "lineIndex": 79,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 6, "op", "operator"],
+        [6, 7, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 19, "type", "type"],
+        [19, 20, "op", "operator"],
+        [20, 21, "type", "type"],
+        [21, 22, "op", "operator"],
+        [23, 24, "type", "type"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"],
+        [27, 30, "fn", "fn"],
+        [30, 31, "op", "operator"],
+        [31, 34, "plain", "identifier"],
+        [35, 36, "type", "type"],
+        [36, 37, "op", "operator"],
+        [38, 41, "plain", "identifier"],
+        [42, 43, "type", "type"],
+        [43, 44, "op", "operator"],
+        [45, 49, "type", "type"],
+        [50, 51, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 80,
+      "tokens": [
+        [1, 2, "plain", "identifier"],
+        [2, 3, "op", "operator"],
+        [3, 5, "plain", "identifier"],
+        [5, 6, "op", "operator"],
+        [6, 10, "fn", "fn"],
+        [10, 11, "op", "operator"],
+        [11, 12, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 81,
+      "tokens": [
+        [1, 6, "kw", "keyword"],
+        [7, 8, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [12, 18, "fn", "fn"],
+        [18, 19, "op", "operator"],
+        [19, 20, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 82,
+      "tokens": [
+        [1, 3, "kw", "keyword"],
+        [4, 5, "plain", "identifier"],
+        [5, 6, "op", "operator"],
+        [7, 13, "plain", "identifier"],
+        [14, 16, "op", "operator"],
+        [17, 18, "plain", "identifier"],
+        [18, 19, "op", "operator"],
+        [19, 24, "plain", "identifier"],
+        [24, 25, "op", "operator"],
+        [25, 28, "plain", "identifier"],
+        [28, 29, "op", "operator"],
+        [29, 30, "op", "operator"],
+        [31, 32, "op", "operator"],
+        [32, 38, "plain", "identifier"],
+        [39, 41, "op", "operator"],
+        [42, 45, "fn", "fn"],
+        [45, 46, "op", "operator"],
+        [46, 47, "plain", "identifier"],
+        [47, 48, "op", "operator"],
+        [48, 53, "plain", "identifier"],
+        [53, 54, "op", "operator"],
+        [55, 57, "op", "operator"],
+        [58, 59, "plain", "identifier"],
+        [59, 60, "op", "operator"],
+        [60, 68, "plain", "identifier"],
+        [69, 70, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 83,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 14, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 84,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 85,
+      "tokens": [
+        [1, 2, "plain", "identifier"],
+        [2, 3, "op", "operator"],
+        [3, 8, "plain", "identifier"],
+        [8, 9, "op", "operator"],
+        [9, 12, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [14, 15, "op", "operator"],
+        [16, 19, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 86,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 12, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 87,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 88,
+      "tokens": []
+    },
+    {
+      "lineIndex": 89,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 13, "fn", "fn"],
+        [13, 14, "op", "operator"],
+        [14, 15, "type", "type"],
+        [16, 26, "type", "type"],
+        [26, 27, "op", "operator"],
+        [28, 29, "type", "type"],
+        [30, 33, "type", "type"],
+        [33, 34, "op", "operator"],
+        [34, 35, "op", "operator"],
+        [35, 37, "plain", "identifier"],
+        [38, 39, "op", "operator"],
+        [39, 40, "op", "operator"],
+        [40, 41, "type", "type"],
+        [41, 42, "op", "operator"],
+        [43, 45, "plain", "identifier"],
+        [46, 50, "kw", "keyword"],
+        [50, 51, "op", "operator"],
+        [51, 52, "type", "type"],
+        [52, 53, "op", "operator"],
+        [54, 55, "type", "type"],
+        [55, 56, "op", "operator"],
+        [57, 58, "op", "operator"],
+        [58, 59, "op", "operator"],
+        [59, 60, "type", "type"],
+        [61, 62, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 90,
+      "tokens": [
+        [1, 4, "plain", "identifier"],
+        [5, 7, "op", "operator"],
+        [8, 12, "fn", "fn"],
+        [12, 13, "op", "operator"],
+        [13, 14, "op", "operator"],
+        [14, 15, "op", "operator"],
+        [15, 16, "type", "type"],
+        [16, 17, "op", "operator"],
+        [18, 19, "num", "number"],
+        [19, 20, "op", "operator"],
+        [21, 24, "fn", "fn"],
+        [24, 25, "op", "operator"],
+        [25, 27, "plain", "identifier"],
+        [27, 28, "op", "operator"],
+        [28, 29, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 91,
+      "tokens": [
+        [1, 4, "kw", "keyword"],
+        [5, 6, "plain", "identifier"],
+        [6, 7, "op", "operator"],
+        [8, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 18, "kw", "keyword"],
+        [19, 21, "plain", "identifier"],
+        [22, 23, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 92,
+      "tokens": [
+        [2, 5, "plain", "identifier"],
+        [6, 7, "op", "operator"],
+        [8, 14, "fn", "fn"],
+        [14, 15, "op", "operator"],
+        [15, 18, "plain", "identifier"],
+        [18, 19, "op", "operator"],
+        [20, 22, "fn", "fn"],
+        [22, 23, "op", "operator"],
+        [23, 24, "plain", "identifier"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 93,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 94,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 11, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 95,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 96,
+      "tokens": []
+    },
+    {
+      "lineIndex": 97,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 14, "fn", "fn"],
+        [14, 15, "op", "operator"],
+        [15, 16, "type", "type"],
+        [17, 24, "type", "type"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"],
+        [26, 30, "plain", "identifier"],
+        [31, 34, "op", "operator"],
+        [34, 35, "type", "type"],
+        [35, 36, "op", "operator"],
+        [37, 38, "type", "type"],
+        [39, 40, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 98,
+      "tokens": [
+        [1, 4, "kw", "keyword"],
+        [5, 10, "plain", "identifier"],
+        [11, 12, "type", "type"]
+      ]
+    },
+    {
+      "lineIndex": 99,
+      "tokens": [
+        [1, 4, "kw", "keyword"],
+        [5, 6, "plain", "identifier"],
+        [7, 9, "op", "operator"],
+        [10, 15, "kw", "keyword"],
+        [16, 19, "fn", "fn"],
+        [19, 20, "op", "operator"],
+        [20, 24, "plain", "identifier"],
+        [24, 25, "op", "operator"],
+        [26, 27, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 100,
+      "tokens": [
+        [2, 7, "plain", "identifier"],
+        [8, 10, "op", "operator"],
+        [11, 15, "plain", "identifier"],
+        [15, 16, "op", "operator"],
+        [16, 17, "plain", "identifier"],
+        [17, 18, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 101,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 102,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 13, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 103,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 104,
+      "tokens": []
+    },
+    {
+      "lineIndex": 105,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 19, "fn", "fn"],
+        [19, 20, "op", "operator"],
+        [20, 24, "plain", "identifier"],
+        [25, 28, "type", "type"],
+        [28, 29, "op", "operator"],
+        [30, 31, "plain", "identifier"],
+        [32, 35, "type", "type"],
+        [35, 36, "op", "operator"],
+        [37, 43, "type", "type"],
+        [44, 45, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 106,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 12, "plain", "identifier"],
+        [13, 14, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 107,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 9, "num", "number"],
+        [9, 10, "op", "operator"],
+        [11, 14, "num", "number"],
+        [14, 15, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 108,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 13, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 109,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 9, "num", "number"],
+        [9, 10, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 110,
+      "tokens": [[2, 13, "kw", "keyword"]]
+    },
+    {
+      "lineIndex": 111,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 9, "num", "number"],
+        [9, 10, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 112,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 20, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 113,
+      "tokens": [
+        [1, 8, "kw", "keyword"],
+        [8, 9, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 114,
+      "tokens": [
+        [2, 4, "kw", "keyword"],
+        [5, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 16, "num", "number"],
+        [17, 18, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 115,
+      "tokens": [
+        [3, 9, "kw", "keyword"],
+        [10, 13, "plain", "identifier"],
+        [13, 14, "op", "operator"],
+        [14, 21, "fn", "fn"],
+        [21, 22, "op", "operator"],
+        [22, 39, "str", "string"],
+        [39, 40, "op", "operator"],
+        [41, 45, "plain", "identifier"],
+        [45, 46, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 116,
+      "tokens": [[2, 3, "op", "operator"]]
+    },
+    {
+      "lineIndex": 117,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 118,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 14, "plain", "identifier"],
+        [14, 15, "op", "operator"],
+        [15, 16, "op", "operator"],
+        [16, 20, "kw", "keyword"],
+        [20, 21, "op", "operator"],
+        [22, 23, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 119,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 12, "type", "type"],
+        [12, 13, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 120,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 10, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 121,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 11, "type", "type"],
+        [11, 12, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 122,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 10, "plain", "identifier"],
+        [10, 11, "op", "operator"],
+        [11, 16, "fn", "fn"],
+        [16, 17, "op", "operator"],
+        [17, 18, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 123,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 9, "num", "constant.builtin"],
+        [9, 10, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 124,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 14, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 125,
+      "tokens": [
+        [1, 8, "kw", "keyword"],
+        [8, 9, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 126,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 12, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [13, 20, "fn", "fn"],
+        [20, 21, "op", "operator"],
+        [21, 25, "str", "string"],
+        [25, 26, "op", "operator"],
+        [27, 28, "plain", "identifier"],
+        [28, 29, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 127,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 128,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 129,
+      "tokens": []
+    },
+    {
+      "lineIndex": 130,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 20, "fn", "fn"],
+        [20, 21, "op", "operator"],
+        [21, 24, "plain", "identifier"],
+        [25, 32, "plain", "identifier"],
+        [32, 33, "op", "operator"],
+        [33, 40, "type", "type"],
+        [40, 41, "op", "operator"],
+        [42, 44, "plain", "identifier"],
+        [45, 47, "op", "operator"],
+        [47, 51, "kw", "keyword"],
+        [52, 58, "type", "type"],
+        [58, 59, "op", "operator"],
+        [60, 67, "plain", "identifier"],
+        [68, 72, "plain", "identifier"],
+        [72, 73, "op", "operator"],
+        [73, 81, "type", "type"],
+        [81, 82, "op", "operator"],
+        [83, 84, "op", "operator"],
+        [84, 90, "type", "type"],
+        [90, 91, "op", "operator"],
+        [92, 97, "type", "type"],
+        [97, 98, "op", "operator"],
+        [99, 100, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 131,
+      "tokens": [
+        [1, 6, "plain", "identifier"],
+        [7, 9, "op", "operator"],
+        [10, 14, "plain", "identifier"],
+        [14, 15, "op", "operator"],
+        [15, 23, "fn", "fn"],
+        [23, 24, "op", "operator"],
+        [24, 31, "plain", "identifier"],
+        [31, 32, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 132,
+      "tokens": [
+        [1, 6, "kw", "keyword"],
+        [7, 12, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [13, 17, "fn", "fn"],
+        [17, 18, "op", "operator"],
+        [18, 19, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 133,
+      "tokens": [[1, 77, "cmt", "comment"]]
+    },
+    {
+      "lineIndex": 134,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 9, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 135,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 15, "op", "operator"],
+        [15, 17, "plain", "identifier"],
+        [17, 18, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 136,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 12, "plain", "identifier"],
+        [12, 13, "op", "operator"],
+        [14, 17, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 137,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 8, "op", "operator"],
+        [8, 13, "plain", "identifier"],
+        [13, 14, "op", "operator"],
+        [14, 15, "plain", "identifier"],
+        [15, 16, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 138,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 11, "str", "string"],
+        [11, 12, "op", "operator"],
+        [13, 36, "cmt", "comment"],
+        [37, 44, "plain", "identifier"],
+        [44, 45, "op", "operator"],
+        [45, 61, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 139,
+      "tokens": [
+        [1, 5, "kw", "keyword"],
+        [6, 8, "op", "operator"],
+        [8, 11, "plain", "identifier"],
+        [11, 12, "op", "operator"],
+        [12, 16, "fn", "fn"],
+        [16, 17, "op", "operator"],
+        [17, 18, "op", "operator"],
+        [18, 19, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 140,
+      "tokens": [
+        [2, 8, "kw", "keyword"],
+        [9, 11, "str", "string"],
+        [11, 12, "op", "operator"],
+        [13, 16, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [17, 20, "fn", "fn"],
+        [20, 21, "op", "operator"],
+        [21, 22, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 141,
+      "tokens": [[1, 2, "op", "operator"]]
+    },
+    {
+      "lineIndex": 142,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 143,
+      "tokens": []
+    },
+    {
+      "lineIndex": 144,
+      "tokens": [
+        [0, 4, "kw", "keyword"],
+        [5, 24, "fn", "fn"],
+        [24, 25, "op", "operator"],
+        [25, 26, "op", "operator"],
+        [27, 28, "op", "operator"],
+        [28, 34, "type", "type"],
+        [34, 35, "op", "operator"],
+        [36, 46, "type", "type"],
+        [46, 47, "op", "operator"],
+        [48, 52, "type", "type"],
+        [52, 53, "op", "operator"],
+        [54, 55, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 145,
+      "tokens": [
+        [1, 8, "plain", "identifier"],
+        [9, 11, "op", "operator"],
+        [12, 50, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 146,
+      "tokens": [
+        [1, 6, "plain", "identifier"],
+        [7, 9, "op", "operator"],
+        [10, 11, "op", "operator"],
+        [11, 12, "op", "operator"],
+        [12, 16, "type", "type"],
+        [16, 17, "op", "operator"],
+        [17, 20, "str", "string"],
+        [20, 21, "op", "operator"],
+        [22, 26, "str", "string"],
+        [26, 27, "op", "operator"],
+        [28, 32, "str", "string"],
+        [32, 33, "op", "operator"],
+        [34, 38, "str", "string"],
+        [38, 39, "op", "operator"],
+        [40, 46, "str", "string"],
+        [46, 47, "op", "operator"],
+        [48, 56, "str", "string"],
+        [56, 57, "op", "operator"],
+        [58, 70, "str", "string"],
+        [70, 71, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 147,
+      "tokens": [[1, 82, "cmt", "comment"]]
+    },
+    {
+      "lineIndex": 148,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 16, "str", "string"],
+        [17, 18, "op", "operator"],
+        [19, 23, "str", "string"],
+        [24, 25, "op", "operator"],
+        [26, 41, "str", "string"]
+      ]
+    },
+    {
+      "lineIndex": 149,
+      "tokens": [
+        [1, 10, "plain", "identifier"],
+        [11, 13, "op", "operator"],
+        [14, 19, "cmt", "comment"],
+        [20, 22, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 150,
+      "tokens": [
+        [1, 5, "plain", "identifier"],
+        [6, 8, "op", "operator"],
+        [9, 12, "num", "number"],
+        [13, 14, "op", "operator"],
+        [15, 22, "num", "number"],
+        [23, 24, "op", "operator"],
+        [25, 31, "num", "number"],
+        [32, 33, "op", "operator"],
+        [34, 39, "num", "number"],
+        [40, 41, "op", "operator"],
+        [42, 48, "num", "number"],
+        [49, 50, "op", "operator"],
+        [51, 61, "num", "number"],
+        [62, 63, "op", "operator"],
+        [64, 68, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 151,
+      "tokens": [
+        [1, 7, "plain", "identifier"],
+        [8, 10, "op", "operator"],
+        [11, 13, "num", "number"],
+        [14, 15, "op", "operator"],
+        [16, 21, "num", "number"],
+        [22, 23, "op", "operator"],
+        [24, 29, "num", "number"],
+        [30, 31, "op", "operator"],
+        [32, 35, "num", "number"],
+        [36, 37, "op", "operator"],
+        [38, 47, "num", "number"],
+        [48, 49, "op", "operator"],
+        [50, 56, "num", "number"],
+        [57, 58, "op", "operator"],
+        [59, 66, "num", "number"],
+        [67, 68, "op", "operator"],
+        [69, 76, "num", "number"],
+        [77, 78, "op", "operator"],
+        [79, 87, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 152,
+      "tokens": [
+        [1, 7, "plain", "identifier"],
+        [8, 10, "op", "operator"],
+        [11, 16, "num", "number"],
+        [16, 17, "op", "operator"],
+        [17, 18, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 153,
+      "tokens": [
+        [1, 8, "plain", "identifier"],
+        [9, 11, "op", "operator"],
+        [12, 14, "num", "number"],
+        [15, 16, "op", "operator"],
+        [17, 19, "num", "number"],
+        [20, 21, "op", "operator"],
+        [22, 28, "num", "number"],
+        [29, 30, "op", "operator"],
+        [31, 37, "num", "number"],
+        [38, 39, "op", "operator"],
+        [40, 43, "num", "number"],
+        [44, 45, "op", "operator"],
+        [46, 50, "num", "number"],
+        [51, 52, "op", "operator"],
+        [53, 60, "num", "number"]
+      ]
+    },
+    {
+      "lineIndex": 154,
+      "tokens": [[1, 30, "cmt", "comment"]]
+    },
+    {
+      "lineIndex": 155,
+      "tokens": [
+        [1, 11, "plain", "identifier"],
+        [12, 14, "op", "operator"],
+        [15, 24, "plain", "identifier"],
+        [25, 26, "op", "operator"],
+        [27, 31, "plain", "identifier"],
+        [32, 33, "op", "operator"],
+        [34, 40, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 156,
+      "tokens": [
+        [1, 9, "plain", "identifier"],
+        [10, 12, "op", "operator"],
+        [13, 16, "fn", "fn"],
+        [16, 17, "op", "operator"],
+        [17, 22, "plain", "identifier"],
+        [22, 23, "op", "operator"],
+        [24, 25, "op", "operator"],
+        [26, 36, "plain", "identifier"],
+        [37, 38, "op", "operator"],
+        [39, 42, "fn", "fn"],
+        [42, 43, "op", "operator"],
+        [43, 48, "plain", "identifier"],
+        [48, 49, "op", "operator"]
+      ]
+    },
+    {
+      "lineIndex": 157,
+      "tokens": [
+        [1, 3, "plain", "identifier"],
+        [4, 6, "op", "operator"],
+        [7, 15, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 19, "num", "number"],
+        [20, 22, "op", "operator"],
+        [23, 29, "plain", "identifier"],
+        [30, 31, "op", "operator"],
+        [32, 33, "num", "number"],
+        [34, 36, "op", "operator"],
+        [37, 41, "num", "constant.builtin"],
+        [42, 44, "op", "operator"],
+        [45, 50, "num", "constant.builtin"]
+      ]
+    },
+    {
+      "lineIndex": 158,
+      "tokens": [
+        [1, 7, "kw", "keyword"],
+        [8, 15, "plain", "identifier"],
+        [16, 17, "op", "operator"],
+        [18, 26, "plain", "identifier"],
+        [26, 27, "op", "operator"],
+        [28, 35, "plain", "identifier"],
+        [35, 36, "op", "operator"],
+        [37, 39, "plain", "identifier"]
+      ]
+    },
+    {
+      "lineIndex": 159,
+      "tokens": [[0, 1, "op", "operator"]]
+    },
+    {
+      "lineIndex": 160,
+      "tokens": []
+    }
+  ]
+}

@@ -8,11 +8,14 @@ import type { LanguageGrammar } from "../src/index.ts";
 import { BUCKETS, FontShaper } from "../src/shaper.ts";
 import type { ColorBucket } from "../src/shaper.ts";
 import { classifyLine, tokenizeLine } from "../src/ts-oracle.ts";
+import { loadGoOracleDocument } from "./go-oracle.ts";
 import { tokenizeDocumentWithPierre } from "./pierre-oracle.ts";
-import type { PierreOracleLine } from "./pierre-oracle.ts";
+import type { PierreDocumentResult, PierreOracleLine } from "./pierre-oracle.ts";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_BASE_FONT = resolve(REPO_ROOT, "fonts/JetBrainsMono-Regular.ttf");
+
+const GO_ORACLE_CACHE = resolve(REPO_ROOT, "test/corpus/go.tokens.json");
 
 const CORPUS_FILES: Readonly<Record<string, { file: string; pierreLang: Lang }>> = {
   json: { file: resolve(REPO_ROOT, "test/corpus/json.json"), pierreLang: "json" },
@@ -21,6 +24,7 @@ const CORPUS_FILES: Readonly<Record<string, { file: string; pierreLang: Lang }>>
   css: { file: resolve(REPO_ROOT, "test/corpus/css.css"), pierreLang: "css" },
   sql: { file: resolve(REPO_ROOT, "test/corpus/sql.sql"), pierreLang: "sql" },
   bash: { file: resolve(REPO_ROOT, "test/corpus/bash.sh"), pierreLang: "bash" },
+  go: { file: resolve(REPO_ROOT, "test/corpus/go.go"), pierreLang: "go" },
 };
 
 const CORPUS: readonly string[] = [
@@ -180,7 +184,7 @@ interface MiscolorEntry {
 
 export interface BenchmarkReport {
   language: string;
-  oracle: "typescript" | "pierre";
+  oracle: "typescript" | "pierre" | "go/parser";
   features: readonly string[];
   fontPath: string;
   corpusLines: number;
@@ -427,15 +431,14 @@ function evaluateCorpus(
   };
 }
 
-export function evaluateLanguageWithPierre(options: {
+function evaluateOracleDocument(options: {
   shaper: FontShaper;
   language: string;
-  pierreLang: Lang;
-  corpusText: string;
+  oracle: "pierre" | "go/parser";
+  doc: PierreDocumentResult;
   features?: readonly string[];
 }): BenchmarkReport {
-  const { shaper, language, pierreLang, corpusText, features = ["+calt"] } = options;
-  const doc = tokenizeDocumentWithPierre(pierreLang, corpusText);
+  const { shaper, language, oracle, doc, features = ["+calt"] } = options;
   const counters = initCounters();
   const miscolors = new Map<string, MiscolorEntry>();
 
@@ -493,7 +496,7 @@ export function evaluateLanguageWithPierre(options: {
 
   return {
     language,
-    oracle: "pierre",
+    oracle,
     features,
     fontPath: shaper.fontPath,
     corpusLines: doc.scoredLines,
@@ -510,6 +513,23 @@ export function evaluateLanguageWithPierre(options: {
     counters,
     miscolors,
   };
+}
+
+export function evaluateLanguageWithPierre(options: {
+  shaper: FontShaper;
+  language: string;
+  pierreLang: Lang;
+  corpusText: string;
+  features?: readonly string[];
+}): BenchmarkReport {
+  const doc = tokenizeDocumentWithPierre(options.pierreLang, options.corpusText);
+  return evaluateOracleDocument({
+    shaper: options.shaper,
+    language: options.language,
+    oracle: "pierre",
+    doc,
+    features: options.features,
+  });
 }
 
 function printReport(report: BenchmarkReport): void {
@@ -623,11 +643,22 @@ function evaluateOneLanguage(
       `No corpus registered for language "${lang}". Known: typescript, ${Object.keys(CORPUS_FILES).join(", ")}`,
     );
   }
+  const corpusText = readFileSync(spec.file, "utf8");
+  if (lang === "go" && oracleOverride !== "pierre") {
+    const doc = loadGoOracleDocument(corpusText, GO_ORACLE_CACHE);
+    return evaluateOracleDocument({
+      shaper,
+      language: lang,
+      oracle: "go/parser",
+      doc,
+      features,
+    });
+  }
   return evaluateLanguageWithPierre({
     shaper,
     language: lang,
     pierreLang: spec.pierreLang,
-    corpusText: readFileSync(spec.file, "utf8"),
+    corpusText,
     features,
   });
 }
