@@ -1,8 +1,8 @@
 # ChromaType
 
-Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss06`) font compiler that bakes syntax highlighting for **7 languages** (TypeScript/JS, JSON, HTML, Python, CSS, SQL, Bash) directly into any monospace TrueType (`.ttf`) or `.woff2` font. Zero runtime JavaScript, zero `<span>` wrappers, and works in `<pre>`, `<code>`, and live keystroke-by-keystroke native `<textarea>` / `<input>` elements.
+Pure-TypeScript OpenType `COLR` v0 + `CPAL` v1 + `GSUB` (`calt` / `ss01`–`ss07`) font compiler that bakes syntax highlighting for **8 languages** (TypeScript/JS, JSON, HTML, Python, CSS, SQL, Bash, Go) directly into any monospace TrueType (`.ttf`) or `.woff2` font. Zero runtime JavaScript, zero `<span>` wrappers, and works in `<pre>`, `<code>`, and live keystroke-by-keystroke native `<textarea>` / `<input>` elements.
 
-Compiles in ~25–60ms in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-7-language `.woff2` (with 6 paired Dark and Light `CPAL` v1 palettes selectable via CSS `font-palette`).
+Compiles in ~25–60ms in Node or a browser Web Worker into a compact `~89 KB` 1-language or `~105 KB` all-8-language `.woff2` (with 6 paired Dark and Light `CPAL` v1 palettes selectable via CSS `font-palette`).
 
 **[Try the live studio →](https://paulirish.github.io/chromatype/)**
 
@@ -20,7 +20,7 @@ Funny timing: while ChromaType was being built, Shu Ding at Vercel Labs launched
 
 ## Supported Languages & Accuracy
 
-Most font-based highlighters hand-tune rules for a small demo. Here, each language is a [single-pass OpenType state machine](src/grammar/languages/) [hill-climbed in HarfBuzz](scripts/benchmark.ts) against a real tokenizer (`ts.createScanner` for TS/JS, and `@pierre/highlights`'s 75 grammar token types mapped to our 8 color slots for the other six):
+Most font-based highlighters hand-tune rules for a small demo. Here, each language is a [single-pass OpenType state machine](src/grammar/languages/) [hill-climbed in HarfBuzz](scripts/benchmark.ts) against a real tokenizer (`ts.createScanner` for TS/JS, `go/parser` for Go, and `@pierre/highlights`'s 75 grammar token types mapped to our 8 color slots for the other six):
 
 | Language                                                   | Token acc | Oracle               | Unsupported syntax                                            |
 | ---------------------------------------------------------- | --------: | -------------------- | ------------------------------------------------------------- |
@@ -31,6 +31,7 @@ Most font-based highlighters hand-tune rules for a small demo. Here, each langua
 | [**CSS**](src/grammar/languages/css.ts)                    |  `100.0%` | `@pierre/highlights` | Deeply nested selectors without `&`                           |
 | [**SQL**](src/grammar/languages/sql.ts)                    |   `99.4%` | `@pierre/highlights` | Dialect extensions (PL/pgSQL, `$$` dollar-quotes)             |
 | [**Bash**](src/grammar/languages/bash.ts)                  |   `99.2%` | `@pierre/highlights` | Heredocs (`<<EOF`), nested `"$(…)"` command substitution      |
+| [**Go**](src/grammar/languages/go.ts)                      |   `99.6%` | `go/parser`          | Qualified `pkg.Type` vs `val.Field`, shadowed builtins        |
 
 Single-line accuracy hits **99.2% to 100%** on real-world test files with 0 monospace width errors (multi-line comments and strings/templates reset at `\n` since OpenType shapes one line at a time).
 
@@ -152,11 +153,11 @@ Full compiler and architecture deep-dive: [docs/how-it-works.md](docs/how-it-wor
 
 OpenType has no regex engine, no stack, and no cross-line state. ChromaType compiles a purpose-built finite-state IR straight into binary `GSUB` (`Type 1` + `Type 6` Format 3 wrapped in 32-bit `Type 7` Extensions), `COLR` v0, and `CPAL` v1 tables:
 
-- **Oracle-driven hill-climbing.** Every grammar is scored in HarfBuzz (`harfbuzzjs`) against frozen real-world corpora using `ts.createScanner` (for TS/JS) and `@pierre/highlights` (for JSON, HTML, Python, CSS, SQL, Bash), hitting **99.2%–100%** token accuracy with zero monospace width drift.
+- **Oracle-driven hill-climbing.** Every grammar is scored in HarfBuzz (`harfbuzzjs`) against frozen real-world corpora using `ts.createScanner` (for TS/JS), `go/parser` (for Go), and `@pierre/highlights` (for JSON, HTML, Python, CSS, SQL, Bash), hitting **99.2%–100%** token accuracy with zero monospace width drift.
 - **Single-pass lexical FSM.** Comments, strings, escapes, template/f-string interpolation, HTML tag-scoped strings, and 122 in-font Unicode punctuation/accent glyphs run in one left-to-right lookup so whichever delimiter appears first wins (`'https://...'` stays a string; `// 'PING'` stays a comment).
 - **Live `<textarea>` reshaping in `GSUB`.** A ~30-byte identity (`delta = 0`) `mark_ident_unsafe` lookup sets `HB_GLYPH_FLAG_UNSAFE_TO_BREAK` on adjacent token glyphs, preventing Blink's incremental `ShapeResult` cache from splitting keywords mid-word as you type.
 - **Zero-contour `COLR` v0 + variable font preservation.** Colored variants are empty glyphs (`lsb = 0`, exact base `advanceWidth`) pointing back to the font's original contours via `COLR` v0, preserving `GPOS`, `GDEF`, `HVAR`, and `gvar` phantom deltas (`0.000px` drift across variable `wdth`/`wght` axes).
-- **Multi-language packing.** Extra glyphs, `COLR`, and `CPAL` are shared across languages, so packing all 7 languages into `calt` + `ss01`–`ss06` adds ~15 KB over the wire (~2.5 KB per extra language).
+- **Multi-language packing.** Extra glyphs, `COLR`, and `CPAL` are shared across languages, so packing all 8 languages into `calt` + `ss01`–`ss07` adds ~15 KB over the wire (~2.5 KB per extra language).
 
 ## Development & Verification
 
@@ -166,7 +167,7 @@ Requires Node.js 24+, `pnpm`, and Chrome (for E2E/corpus pixel probes).
 pnpm run build                # Bundle dist/index.js + .d.ts, dist/cli.js, and static site/ via tsdown
 pnpm run build:font           # Build default dist/chromatype.ttf + dist/chromatype.woff2
 pnpm run preflight            # tsc --noEmit + Tier 2 oxlint/tsrs + oxfmt --check + node:test + Chrome E2E
-pnpm run benchmark -- --all   # HarfBuzz oracle accuracy scorecard across all 7 languages (99.2%–100%)
+pnpm run benchmark -- --all   # HarfBuzz oracle accuracy scorecard across all 8 languages (99.2%–100%)
 pnpm run validate:corpus      # 5-tier validation across 17 static/variable/WOFF2 fonts + contact sheet
 ```
 
